@@ -7,8 +7,10 @@ Frontend foundation for a single-restaurant QR menu and ordering pilot.
 - Next.js App Router, TypeScript, Tailwind CSS, and shadcn/ui are configured.
 - The home page is a static customer-facing preview with sample menu items and a local-only cart.
 - The sample menu, prices, and artwork are not restaurant data.
-- No APIs, Supabase connection, authentication, or order submission are implemented yet.
-- `.env.example` contains blank Supabase placeholders; add real values to an ignored `.env.local` during backend setup.
+- Supabase SSR clients, staff login/password reset, protected role dashboards, and secure guest session joining are implemented.
+- The database migration and staff-management Edge Function are prepared but have not been applied/deployed to the hosted Supabase project.
+- Menu persistence, order submission, kitchen order updates, billing, payments, and Realtime ordering are not implemented yet.
+- `.env.example` contains blank public Supabase placeholders; add real values to an ignored `.env.local`.
 
 ## Run locally
 
@@ -29,4 +31,4 @@ npm run typecheck
 npm run build
 ```
 
-Supabase clients, authentication, persistence, and API routes will be added after the frontend is reviewed. See the [implementation specification](./docs/implementation-specification.md) for the approved project baseline.
+See the [implementation specification](./docs/implementation-specification.md) for the approved project baseline and [Supabase setup notes](./supabase/README.md) for migration, bootstrap, and deployment steps.

@@ -5,6 +5,7 @@ export const metadata: Metadata = {
   title: "Restaurant | Digital Menu",
   description:
     "Browse the restaurant's digital menu and explore a frontend preview.",
+  referrer: "no-referrer",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -8,7 +8,15 @@
 
 ## Repository and planning-package review
 
-At the initial analysis, the repository contained no application files, commits, or planning documents. The prior planning package was provided in conversation only; this document became the first persisted specification. The frontend foundation and a clearly labeled local-only menu preview have since been scaffolded. APIs, Supabase integration, authentication, and order persistence remain unimplemented.
+At the initial analysis, the repository contained no application files, commits, or planning documents. The prior planning package was provided in conversation only; this document became the first persisted specification. The frontend foundation and a clearly labeled local-only menu preview have since been scaffolded.
+
+### Current implementation status
+
+- Implemented in this phase: Supabase SSR/browser clients, Next.js 16 `proxy.ts` session refresh, staff login/logout/password reset, server-verified profile/role checks, protected `/admin`, `/staff`, and `/kitchen` workspaces, administrator-only staff invitation/role/activation management, staff table creation/assignment, and anonymous multi-device session enrollment using staff-generated high-entropy QR credentials.
+- Guest join credentials travel in the QR URL fragment and are removed from browser history before redemption; fragments are not sent in HTTP requests or referrers. The database stores only SHA-256 token hashes.
+- Added but not yet applied to the hosted project: the first additive schema migration and `manage-staff` Supabase Edge Function. Hosted migration history and the supplied schema export contained no existing application tables or migrations. Review and apply the migration explicitly before using these pages against production.
+- Still deferred: menu persistence/management, order submission and order status persistence, customer menu data from Supabase, billing/payments, table cleaning/release, audit logging, reports, and order-related Realtime subscriptions. The kitchen workspace is currently an access-controlled shell, not a live KDS.
+- The hosted Supabase Auth project currently allows public email sign-up. Disable it in hosted Auth settings before the pilot. Staff self-registration is not exposed by the app, and a user without an administrator-managed active profile has no staff permissions. Anonymous Auth must be enabled in the hosted project for guest session QR enrollment.
 
 This specification incorporates the finalized decisions in the project brief. It supersedes earlier open questions about payment, multi-device access, staff permissions, table-number visibility, and restaurant settings. Those decisions are not pending.
 
@@ -138,7 +146,7 @@ erDiagram
     USER_PROFILES {
         uuid id PK
         text role
-        text display_name
+        text full_name
         boolean is_active
     }
     CATEGORIES {
@@ -227,14 +235,14 @@ Use UUID primary keys, `timestamptz` timestamps, and `numeric(10,2)` for currenc
 
 | Table | Required fields and rules |
 |---|---|
-| `user_profiles` | `id` PK/FK to `auth.users`; role enum `admin`, `staff`, `kitchen`; display name; active flag; created/updated timestamps. Role changes are admin-only and never accepted from a self-editable profile request. |
+| `user_profiles` | `id` PK/FK to `auth.users`; `full_name`, unique case-insensitive email, role enum `admin`, `staff`, `kitchen`, active flag, and created/updated timestamps. Role changes are admin-only and never accepted from a self-editable profile request. |
 | `categories` | Name, unique slug, sort order default `0`, active default `true`; timestamps. |
 | `menu_items` | Category FK, name, optional description/image URL, price `> 0`, availability default `true`, active flag; timestamps. Index category and availability. FK deletion behavior is `RESTRICT`; archive instead. |
 | `restaurant_tables` | Unique table number, unique non-secret QR locator, status enum `available`, `occupied`, `cleaning`; timestamps. |
 | `dining_sessions` | Table FK, assigning staff FK, status enum `active`, `checkout`, `cleaning`, `closed`; timestamps for assignment, checkout, cleaning, close; service-charge type/value snapshots; finalized subtotal, service-charge amount, total, and finalization timestamp. |
 | `dining_session_members` | Composite PK `(session_id, auth_user_id)`; FKs to session and `auth.users`; joined/revoked timestamps; one device identity may join a session once. |
 | `session_access_tokens` | Session FK, unique token hash, expiry, revocation timestamp, created-by staff FK, creation timestamp. Store no plaintext credential. |
-| `orders` | Session FK, submitting guest Auth UID FK, status enum `pending`, `accepted`, `preparing`, `ready`, `completed`; unique `(dining_session_id, client_submission_id)` idempotency key; created/updated timestamps. |
+| `orders` | Session FK, submitting guest Auth UID FK, status enum `pending`, `accepted`, `preparing`, `ready`, `served`, `completed`; unique `(dining_session_id, client_submission_id)` idempotency key; created/updated timestamps. |
 | `order_items` | Order FK; menu item FK (nullable only if archival/deletion policy requires); immutable item name and unit-price snapshots; quantity `> 0`; server-calculated line subtotal. |
 | `payments` | Unique session FK (one full payment per session); method enum `cash`, `gcash`; status `paid`; amount-due snapshot; amount received; change given; optional GCash transaction reference; recorded-by staff FK; recorded timestamp. Require `amount_received >= amount_due_snapshot`, `change_given = amount_received - amount_due_snapshot`, and positive due. For GCash, require received amount exactly equal to due and capture the transaction reference when supplied. Add a partial unique index on non-null external references. |
 | `restaurant_settings` | Singleton `id=1`; restaurant name, optional logo/address/contact fields, operating-hours JSON, timezone default `Asia/Manila`, currency constrained to `PHP`, service-charge type `none`, `percentage`, or `fixed`, service-charge value `>= 0`; updated-by staff FK and timestamps. |
@@ -244,7 +252,7 @@ Use UUID primary keys, `timestamptz` timestamps, and `numeric(10,2)` for currenc
 
 - **Table:** `available → occupied → cleaning → available`. A table is not made available directly from occupied.
 - **Dining session:** `active → checkout → cleaning → closed`. A session enters cleaning only after payment; it closes only when staff confirms cleaning is complete.
-- **Order:** `pending → accepted → preparing → ready → completed`. Kitchen/admin transition permissions are enforced server-side and in database functions/policies.
+- **Order:** `pending → accepted → preparing → ready → served → completed`. Kitchen/admin transition permissions are enforced server-side and in database functions/policies.
 - **Payment:** payment row is created only for a successfully recorded full payment and has status `paid`. An unpaid session has no payment row. Payment state is therefore independent of order state and can be derived from the session’s payment record.
 
 ### Important indexes and invariants
@@ -337,7 +345,7 @@ Reports should use server-side queries or restricted views with role checks and 
 - Supabase Auth is mandatory for staff; support anonymous Auth for guest device identities.
 - Store staff role in `user_profiles` (and/or trusted Auth app metadata) and verify active role on every server mutation.
 - Role assignment and staff invitations use privileged server-only code. Users cannot promote themselves.
-- Use narrowly scoped server-side Supabase clients; service-role credentials stay in server environment variables only.
+- Use narrowly scoped server-side Supabase clients. Staff provisioning is isolated in a Supabase Edge Function with a platform-provided service-role key, an explicit origin allowlist, and database-side last-active-admin protection. The browser never receives that key.
 
 ### RLS policy outline
 
@@ -392,7 +400,7 @@ Use Tailwind and shadcn/ui for consistent responsive layouts; `qrcode.react` ren
 ## 10. Development roadmap
 
 1. **Foundation and threat model:** initialize Next.js/TypeScript, Tailwind/shadcn, environments, Supabase project, migrations, typed database access, test setup.
-2. **Auth, profiles, RLS:** staff invitations, role checks, protected layouts, anonymous guest Auth, policy tests.
+2. **Auth, profiles, RLS:** staff invitations, role checks, protected layouts, anonymous guest Auth, policy tests. Initial role/session access-control foundation is implemented locally; hosted migration and Edge Function deployment remain pending.
 3. **Settings, menu, and tables:** restaurant settings, categories/items, availability, table CRUD, permanent QR locator, public safe reads.
 4. **Table/session lifecycle and multi-device access:** transactional assignment, join token hashing/revocation, membership enrollment, protected Realtime, cleaning/release.
 5. **Customer menu and ordering:** responsive menu/cart, server pricing, snapshots, idempotency, kitchen realtime queue.
@@ -407,7 +415,7 @@ Each phase includes migration review, focused tests, and acceptance sign-off bef
 
 ### Automated testing
 
-- **Database:** constraints, partial unique active-session index, status transitions, service-charge snapshots, payment uniqueness, transaction concurrency, RLS negative and positive cases.
+- **Database:** constraints, partial unique active-session index, status transitions, service-charge snapshots, payment uniqueness, transaction concurrency, RLS negative and positive cases. For the current access-control phase, verify profile visibility, role-gated table assignment, guest-only token redemption, and member-only session reads locally.
 - **Server operations:** Zod validation, staff/guest authorization, server-derived prices, idempotency, duplicate payment rejection, checkout/order race, transaction-reference uniqueness, cash change and GCash exact amount.
 - **Realtime:** authorized members receive relevant updates; unrelated guest, anonymous, and revoked member receive none.
 - **End-to-end:** table assignment, token join from two devices, order submission, kitchen status progression, bill, payment, cleaning, and release.
