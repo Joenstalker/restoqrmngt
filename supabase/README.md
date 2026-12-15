@@ -7,12 +7,14 @@ This directory holds the local configuration for your Supabase project, along wi
 The local Auth configuration disables public email sign-up and enables anonymous guest sign-in. These settings affect only `supabase start`; they do not change the hosted project.
 
 ```powershell
-npx supabase start
+npx supabase db start
 npx supabase db reset
 npx supabase test db
 ```
 
-The first migration adds staff profiles, least-privilege RLS, table assignment, and hashed session-join credentials. Review migrations before applying them to the hosted database with `npx supabase db push`.
+These commands start and reset only the local database; they do not change the hosted project. The migrations add staff profiles, least-privilege RLS, table assignment, and hashed session-join credentials. Guest QR redemption and revocation lock the dining-session row in a consistent order. The QR remains reusable for multiple devices until it expires or staff revokes it; revocation and session closure also revoke existing device memberships.
+
+The database test suite includes separate-connection concurrency tests. Run it with Docker Desktop available and the local database on its configured port. Review migrations before applying them to the hosted database with `npx supabase db push`; do not use that command without explicit approval.
 
 ## Initial administrator
 

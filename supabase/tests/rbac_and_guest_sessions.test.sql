@@ -2,7 +2,7 @@ create extension if not exists pgtap with schema extensions;
 
 begin;
 
-select extensions.plan(21);
+select extensions.plan(32);
 
 insert into auth.users (
   id,
@@ -21,13 +21,15 @@ values
   ('00000000-0000-4000-8000-000000000002', 'authenticated', 'authenticated', 'rbac-staff@example.test', '', now(), '{"provider":"email","providers":["email"]}', '{"full_name":"Test Staff"}', now(), now()),
   ('00000000-0000-4000-8000-000000000003', 'authenticated', 'authenticated', 'rbac-kitchen@example.test', '', now(), '{"provider":"email","providers":["email"]}', '{"full_name":"Test Kitchen"}', now(), now()),
   ('00000000-0000-4000-8000-000000000004', 'authenticated', 'authenticated', null, '', now(), '{"provider":"anonymous","providers":["anonymous"]}', '{}', now(), now()),
-  ('00000000-0000-4000-8000-000000000005', 'authenticated', 'authenticated', null, '', now(), '{"provider":"anonymous","providers":["anonymous"]}', '{}', now(), now());
+  ('00000000-0000-4000-8000-000000000005', 'authenticated', 'authenticated', null, '', now(), '{"provider":"anonymous","providers":["anonymous"]}', '{}', now(), now()),
+  ('00000000-0000-4000-8000-000000000006', 'authenticated', 'authenticated', 'rbac-target@example.test', '', now(), '{"provider":"email","providers":["email"]}', '{"full_name":"Test Target"}', now(), now());
 
 insert into public.user_profiles (id, full_name, email, role)
 values
   ('00000000-0000-4000-8000-000000000001', 'Test Admin', 'rbac-admin@example.test', 'admin'),
   ('00000000-0000-4000-8000-000000000002', 'Test Staff', 'rbac-staff@example.test', 'staff'),
-  ('00000000-0000-4000-8000-000000000003', 'Test Kitchen', 'rbac-kitchen@example.test', 'kitchen');
+  ('00000000-0000-4000-8000-000000000003', 'Test Kitchen', 'rbac-kitchen@example.test', 'kitchen'),
+  ('00000000-0000-4000-8000-000000000006', 'Test Target', 'rbac-target@example.test', 'staff');
 
 insert into public.restaurant_tables (id, table_number)
 values
@@ -85,6 +87,24 @@ select extensions.is(
   2::bigint,
   'staff can read all dining sessions'
 );
+select extensions.throws_ok(
+  $$select public.admin_update_user_profile(
+    '00000000-0000-4000-8000-000000000002',
+    '00000000-0000-4000-8000-000000000006',
+    'admin',
+    true
+  )$$,
+  '42501',
+  'permission denied for function admin_update_user_profile',
+  'staff cannot invoke employee role or activation management'
+);
+select extensions.throws_ok(
+  $$update public.user_profiles set role = 'admin'
+    where id = '00000000-0000-4000-8000-000000000002'$$,
+  '42501',
+  'permission denied for table user_profiles',
+  'staff cannot edit profiles or promote themselves'
+);
 reset role;
 
 set local role authenticated;
@@ -101,6 +121,24 @@ select extensions.throws_ok(
   'Table assignment permission required',
   'kitchen cannot assign tables'
 );
+select extensions.throws_ok(
+  $$select public.admin_update_user_profile(
+    '00000000-0000-4000-8000-000000000003',
+    '00000000-0000-4000-8000-000000000006',
+    'staff',
+    false
+  )$$,
+  '42501',
+  'permission denied for function admin_update_user_profile',
+  'kitchen cannot invoke employee role or activation management'
+);
+select extensions.throws_ok(
+  $$update public.user_profiles set role = 'admin'
+    where id = '00000000-0000-4000-8000-000000000003'$$,
+  '42501',
+  'permission denied for table user_profiles',
+  'kitchen cannot edit profiles or promote itself'
+);
 reset role;
 
 set local role authenticated;
@@ -113,8 +151,80 @@ select extensions.is(
 );
 select extensions.is(
   (select count(id) from public.user_profiles),
-  3::bigint,
+  4::bigint,
   'administrators can read staff profiles'
+);
+reset role;
+
+set local role service_role;
+select extensions.throws_ok(
+  $$select public.admin_update_user_profile(
+    '00000000-0000-4000-8000-000000000002',
+    '00000000-0000-4000-8000-000000000006',
+    'admin',
+    true
+  )$$,
+  '42501',
+  'Administrator permission required',
+  'service-role employee updates still require an active admin actor'
+);
+select extensions.throws_ok(
+  $$select public.admin_update_user_profile(
+    '00000000-0000-4000-8000-000000000003',
+    '00000000-0000-4000-8000-000000000006',
+    'admin',
+    true
+  )$$,
+  '42501',
+  'Administrator permission required',
+  'kitchen actor cannot use the service-role update path'
+);
+select extensions.lives_ok(
+  $$select public.admin_update_user_profile(
+    '00000000-0000-4000-8000-000000000001',
+    '00000000-0000-4000-8000-000000000006',
+    'kitchen',
+    false
+  )$$,
+  'an active administrator can change a staff role and deactivate the employee'
+);
+select extensions.is(
+  (
+    select profile.role::text || ':' || profile.is_active::text
+    from public.user_profiles as profile
+    where profile.id = '00000000-0000-4000-8000-000000000006'
+  ),
+  'kitchen:false',
+  'the admin role and deactivation update is persisted'
+);
+select extensions.lives_ok(
+  $$select public.admin_update_user_profile(
+    '00000000-0000-4000-8000-000000000001',
+    '00000000-0000-4000-8000-000000000006',
+    'staff',
+    true
+  )$$,
+  'an active administrator can reactivate and restore an employee role'
+);
+select extensions.is(
+  (
+    select profile.role::text || ':' || profile.is_active::text
+    from public.user_profiles as profile
+    where profile.id = '00000000-0000-4000-8000-000000000006'
+  ),
+  'staff:true',
+  'the admin role restoration and activation update is persisted'
+);
+select extensions.throws_ok(
+  $$select public.admin_update_user_profile(
+    '00000000-0000-4000-8000-000000000001',
+    '00000000-0000-4000-8000-000000000001',
+    'staff',
+    null
+  )$$,
+  '42501',
+  'Administrators cannot change their own role or deactivate themselves',
+  'an administrator cannot demote or deactivate their own account'
 );
 reset role;
 

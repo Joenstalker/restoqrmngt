@@ -14,7 +14,10 @@ At the initial analysis, the repository contained no application files, commits,
 
 - Implemented in this phase: Supabase SSR/browser clients, Next.js 16 `proxy.ts` session refresh, staff login/logout/password reset, server-verified profile/role checks, protected `/admin`, `/staff`, and `/kitchen` workspaces, administrator-only staff invitation/role/activation management, staff table creation/assignment, and anonymous multi-device session enrollment using staff-generated high-entropy QR credentials.
 - Guest join credentials travel in the QR URL fragment and are removed from browser history before redemption; fragments are not sent in HTTP requests or referrers. The database stores only SHA-256 token hashes.
-- Added but not yet applied to the hosted project: the first additive schema migration and `manage-staff` Supabase Edge Function. Hosted migration history and the supplied schema export contained no existing application tables or migrations. Review and apply the migration explicitly before using these pages against production.
+- Added but not yet applied to the hosted project: additive RBAC/session schema migrations and the `manage-staff` Supabase Edge Function. Hosted migration history and the supplied schema export contained no existing application tables or migrations. Review and apply the migrations explicitly before using these pages against production.
+- Security verification update (2026-12-15): 56 local pgTAP assertions pass. Coverage includes staff/kitchen denial of profile and employee-management writes, active-admin-only database profile changes, multi-device QR redemption, both redemption/revocation lock orderings, token expiry/revocation, and session-closure invalidation. `npm run lint`, `npm run typecheck`, and `npm run build` pass. A read-only review found no current RLS or Edge Function vulnerabilities.
+- Edge Function integration remains unverified. `manage-staff` could not be served locally: Docker reports a missing containerd overlayfs snapshot parent. The local ignored `rest-version` cache held the unavailable `v17.1` tag; the available `v16.8` tag was tested as a local override, but did not restore the Edge Runtime. Restarting Docker Desktop did not resolve the missing snapshot. No Docker cleanup or hosted deployment was performed.
+- Restricted restaurant settings and payment/order tables are not implemented yet, so their role-specific write permissions cannot be integration-tested. The `manage-staff` Edge Function's admin-only provisioning and employee-management flows still require end-to-end testing against a functioning local stack.
 - Still deferred: menu persistence/management, order submission and order status persistence, customer menu data from Supabase, billing/payments, table cleaning/release, audit logging, reports, and order-related Realtime subscriptions. The kitchen workspace is currently an access-controlled shell, not a live KDS.
 - The hosted Supabase Auth project currently allows public email sign-up. Disable it in hosted Auth settings before the pilot. Staff self-registration is not exposed by the app, and a user without an administrator-managed active profile has no staff permissions. Anonymous Auth must be enabled in the hosted project for guest session QR enrollment.
 
@@ -106,9 +109,10 @@ Recommended implementation:
 
 - Generate a cryptographically random, high-entropy session credential. Store only its hash, with session ID, creation time, expiry, and revocation fields.
 - Display the join QR to staff for sharing with the group. Multiple devices may redeem the credential while it is valid.
+- Serialize redemption, QR revocation, and session closure by locking the dining-session row before changing token or membership rows. Revoking the QR or closing the session immediately revokes every existing device membership; an expired or revoked QR cannot add new devices.
 - Use Supabase anonymous Auth for guest device identities. After server-side credential validation, associate the authenticated guest UID with the session in `dining_session_members`.
 - Apply RLS to customer reads and Realtime subscriptions using active session membership. Deny guest direct writes to orders, payments, and lifecycle state.
-- Support revoking the join credential (preventing new joins) and revoking a member/device. Close/release the session to revoke all remaining guest access according to the agreed receipt-access policy.
+- Support revoking the join credential and individual members/devices. Closing the session revokes all device access.
 - Rate-limit token redemption and order submission. Do not log plaintext tokens. Use HTTPS, secure cookies where applicable, short-lived guest credentials, and no third-party assets on credential exchange pages.
 
 This prevents access based only on a table number or order ID. The static table QR is a locator, not authorization.
@@ -293,7 +297,7 @@ Enforce the stated role boundary consistently in UI visibility, server actions, 
 4. Devices share the session’s menu, order list, bill, and permitted realtime updates.
 5. Staff begins checkout. The session becomes `checkout`; order submission is rejected. The server calculates and freezes the session bill.
 6. Staff records full payment. Only after payment exists may staff start cleaning; table/session state becomes `cleaning`.
-7. Staff confirms cleaning is complete. A transaction verifies payment, sets the table `available`, closes the session, and revokes remaining join credentials. Audit the actor and timestamps.
+7. Staff confirms cleaning is complete. A transaction verifies payment, sets the table `available`, closes the session, and revokes the join credential and all device memberships. Audit the actor and timestamps.
 
 Every lifecycle operation uses a row lock and checks current state before changing it. Conflicting or repeated requests return a clear conflict or the already-completed result where idempotent.
 
@@ -415,7 +419,7 @@ Each phase includes migration review, focused tests, and acceptance sign-off bef
 
 ### Automated testing
 
-- **Database:** constraints, partial unique active-session index, status transitions, service-charge snapshots, payment uniqueness, transaction concurrency, RLS negative and positive cases. For the current access-control phase, verify profile visibility, role-gated table assignment, guest-only token redemption, and member-only session reads locally.
+- **Database:** constraints, partial unique active-session index, status transitions, service-charge snapshots, payment uniqueness, transaction concurrency, RLS negative and positive cases. The access-control tests cover role-gated table assignment, reusable QR redemption by multiple devices, concurrent redemption and revocation, expiry, session closure, membership invalidation, and member-only session reads.
 - **Server operations:** Zod validation, staff/guest authorization, server-derived prices, idempotency, duplicate payment rejection, checkout/order race, transaction-reference uniqueness, cash change and GCash exact amount.
 - **Realtime:** authorized members receive relevant updates; unrelated guest, anonymous, and revoked member receive none.
 - **End-to-end:** table assignment, token join from two devices, order submission, kitchen status progression, bill, payment, cleaning, and release.
