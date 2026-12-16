@@ -128,3 +128,92 @@
     @apply font-sans;
   }
 }
+
+@keyframes dashboard-command-enter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.975);
+    filter: blur(7px);
+  }
+  65% {
+    opacity: 1;
+    transform: translate3d(0, -2px, 0) scale(1.005);
+    filter: blur(0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.dashboard-enter {
+  animation: dashboard-command-enter 560ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.swal2-container.swal2-backdrop-show {
+  background: rgb(3 7 18 / 68%);
+  backdrop-filter: blur(8px);
+}
+
+.swal2-container .swal2-popup {
+  border: 1px solid rgb(148 163 184 / 25%);
+  border-radius: 1rem;
+  background: linear-gradient(145deg, #0b1220, #17243a);
+  box-shadow: 0 24px 80px rgb(3 7 18 / 45%);
+  color: #f8fafc;
+}
+
+.swal2-popup.swal2-show {
+  animation: dashboard-command-enter 340ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.swal2-popup.swal2-hide {
+  animation: dashboard-command-exit 160ms ease-in forwards;
+}
+
+.swal2-popup .swal2-title {
+  color: #f8fafc;
+  letter-spacing: -0.025em;
+}
+
+.swal2-popup .swal2-html-container {
+  color: #cbd5e1;
+}
+
+.swal2-confirm {
+  border-radius: 0.65rem !important;
+  background: linear-gradient(110deg, #06b6d4, #6366f1) !important;
+  box-shadow: 0 8px 22px rgb(6 182 212 / 20%) !important;
+  color: #fff !important;
+  font-weight: 650 !important;
+  transition: filter 160ms ease, transform 160ms ease !important;
+}
+
+.swal2-confirm:hover {
+  filter: brightness(1.12);
+  transform: translateY(-1px);
+}
+
+.swal2-cancel {
+  border: 1px solid rgb(148 163 184 / 25%) !important;
+  border-radius: 0.65rem !important;
+  background: rgb(255 255 255 / 8%) !important;
+  color: #e2e8f0 !important;
+}
+
+@keyframes dashboard-command-exit {
+  to {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.98);
+    filter: blur(5px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-enter,
+  .swal2-popup.swal2-show,
+  .swal2-popup.swal2-hide,
+  .animate-pulse {
+    animation-duration: 0.01ms !important;
+  }
+}

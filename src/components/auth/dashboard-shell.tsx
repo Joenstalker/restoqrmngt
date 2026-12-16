@@ -6,12 +6,12 @@ import { LogoutButton } from "./logout-button";
 const navigation: Record<AppRole, { href: string; label: string }[]> = {
   admin: [
     { href: "/admin", label: "Overview" },
-    { href: "/staff", label: "Restaurant operations" },
+    { href: "/staff", label: "Reception desk" },
     { href: "/kitchen", label: "Kitchen display" },
     { href: "/account", label: "My account" },
   ],
   staff: [
-    { href: "/staff", label: "Restaurant operations" },
+    { href: "/staff", label: "Reception desk" },
     { href: "/kitchen", label: "Kitchen display" },
     { href: "/account", label: "My account" },
   ],
@@ -38,7 +38,7 @@ export function DashboardShell({
           {profile.role === "admin"
             ? "Administrator"
             : profile.role === "staff"
-              ? "Restaurant staff"
+              ? "Reception team"
               : "Kitchen staff"}
         </p>
         <nav className="mt-7 flex gap-2 overflow-x-auto md:flex-col">
