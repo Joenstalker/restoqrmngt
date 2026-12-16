@@ -1,14 +1,20 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import Link from "next/link";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDown,
   ArrowRight,
+  ChefHat,
+  ChevronDown,
   Clock3,
+  ConciergeBell,
+  LogIn,
   MapPin,
   Minus,
   Plus,
   Search,
+  ShieldCheck,
   ShoppingBag,
   UtensilsCrossed,
   X,
@@ -28,6 +34,36 @@ export default function CustomerMenuPreview() {
   const [search, setSearch] = useState("");
   const [cart, setCart] = useState<Record<string, number>>({});
   const [cartExpanded, setCartExpanded] = useState(false);
+  const [loginMenuOpen, setLoginMenuOpen] = useState(false);
+  const loginMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!loginMenuOpen) {
+      return;
+    }
+
+    function handlePointerDown(event: MouseEvent) {
+      if (
+        loginMenuRef.current &&
+        !loginMenuRef.current.contains(event.target as Node)
+      ) {
+        setLoginMenuOpen(false);
+      }
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setLoginMenuOpen(false);
+      }
+    }
+
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [loginMenuOpen]);
 
   const visibleItems = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -91,17 +127,109 @@ export default function CustomerMenuPreview() {
           </a>
         </nav>
 
-        <a
-          className="inline-flex h-10 items-center gap-2 rounded-full border border-border bg-white px-4 text-sm font-medium transition-colors hover:bg-secondary"
-          href="#menu"
-          aria-label={`View menu and cart, ${cartCount} items in cart`}
-        >
-          <ShoppingBag aria-hidden="true" size={16} />
-          <span className="hidden sm:inline">Your order</span>
-          <span className="grid size-5 place-items-center rounded-full bg-[#263d32] text-[11px] text-white">
-            {cartCount}
-          </span>
-        </a>
+        <div className="flex items-center gap-2.5">
+          <div className="relative" ref={loginMenuRef}>
+            <button
+              type="button"
+              onClick={() => setLoginMenuOpen((open) => !open)}
+              aria-expanded={loginMenuOpen}
+              aria-haspopup="menu"
+              className="inline-flex h-10 items-center gap-2 rounded-full border border-border bg-white px-4 text-sm font-medium text-[#263d32] transition-colors hover:bg-secondary"
+            >
+              <LogIn aria-hidden="true" size={16} />
+              <span>Login</span>
+              <ChevronDown
+                aria-hidden="true"
+                size={14}
+                className={`transition-transform ${loginMenuOpen ? "rotate-180" : ""}`}
+              />
+            </button>
+
+            {loginMenuOpen && (
+              <div
+                role="menu"
+                aria-label="Staff and admin login"
+                className="absolute right-0 z-30 mt-2 w-64 rounded-2xl border border-border bg-white p-2 shadow-[0_20px_50px_-20px_rgba(38,61,50,0.35)]"
+              >
+                <p className="px-3 py-1.5 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+                  Sign in as
+                </p>
+                <Link
+                  href="/login?portal=admin"
+                  role="menuitem"
+                  onClick={() => setLoginMenuOpen(false)}
+                  className="flex items-start gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-secondary"
+                >
+                  <ShieldCheck
+                    aria-hidden="true"
+                    size={18}
+                    className="mt-0.5 shrink-0 text-[#263d32]"
+                  />
+                  <span>
+                    <span className="block text-sm font-medium text-[#263d32]">
+                      Admin
+                    </span>
+                    <span className="block text-xs text-muted-foreground">
+                      Staff, menu &amp; system management
+                    </span>
+                  </span>
+                </Link>
+                <Link
+                  href="/login?portal=staff"
+                  role="menuitem"
+                  onClick={() => setLoginMenuOpen(false)}
+                  className="flex items-start gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-secondary"
+                >
+                  <ConciergeBell
+                    aria-hidden="true"
+                    size={18}
+                    className="mt-0.5 shrink-0 text-[#b46b33]"
+                  />
+                  <span>
+                    <span className="block text-sm font-medium text-[#263d32]">
+                      Staff — Reception
+                    </span>
+                    <span className="block text-xs text-muted-foreground">
+                      Tables, sessions &amp; billing
+                    </span>
+                  </span>
+                </Link>
+                <Link
+                  href="/login?portal=kitchen"
+                  role="menuitem"
+                  onClick={() => setLoginMenuOpen(false)}
+                  className="flex items-start gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-secondary"
+                >
+                  <ChefHat
+                    aria-hidden="true"
+                    size={18}
+                    className="mt-0.5 shrink-0 text-[#526557]"
+                  />
+                  <span>
+                    <span className="block text-sm font-medium text-[#263d32]">
+                      Staff — Kitchen
+                    </span>
+                    <span className="block text-xs text-muted-foreground">
+                      Incoming orders &amp; preparation
+                    </span>
+                  </span>
+                </Link>
+              </div>
+            )}
+          </div>
+
+          <a
+            className="inline-flex h-10 items-center gap-2 rounded-full border border-border bg-white px-4 text-sm font-medium transition-colors hover:bg-secondary"
+            href="#menu"
+            aria-label={`View menu and cart, ${cartCount} items in cart`}
+          >
+            <ShoppingBag aria-hidden="true" size={16} />
+            <span className="hidden sm:inline">Your order</span>
+            <span className="grid size-5 place-items-center rounded-full bg-[#263d32] text-[11px] text-white">
+              {cartCount}
+            </span>
+          </a>
+        </div>
       </header>
 
       <section className="mx-auto grid w-full max-w-7xl gap-10 px-5 pb-14 pt-8 sm:px-8 md:grid-cols-[1.2fr_0.8fr] md:items-center md:gap-16 md:pb-20 md:pt-12">

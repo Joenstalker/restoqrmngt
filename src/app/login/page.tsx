@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { LoginForm } from "@/components/auth/login-form";
+import { LoginHeader } from "@/components/auth/login-header";
 
 export default function LoginPage() {
   return (
@@ -8,12 +10,20 @@ export default function LoginPage() {
         <Link className="text-sm font-medium text-primary hover:underline" href="/">
           Restaurant digital menu
         </Link>
-        <h1 className="mt-8 text-2xl font-semibold tracking-tight">
-          Staff sign in
-        </h1>
-        <p className="mt-2 text-sm leading-6 text-muted-foreground">
-          Sign in with an account provided by the restaurant administrator.
-        </p>
+        <Suspense
+          fallback={
+            <>
+              <h1 className="mt-8 text-2xl font-semibold tracking-tight">
+                Staff sign in
+              </h1>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                Sign in with an account provided by the restaurant administrator.
+              </p>
+            </>
+          }
+        >
+          <LoginHeader />
+        </Suspense>
         <div className="mt-7">
           <LoginForm />
         </div>
