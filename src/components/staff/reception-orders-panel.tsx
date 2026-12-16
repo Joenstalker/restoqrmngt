@@ -1,6 +1,6 @@
 "use client";
 
-import { Banknote, BellRing, Check, Clock3 } from "lucide-react";
+import { Banknote, BellRing, Check, Clock3, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import Swal from "sweetalert2";
@@ -99,6 +99,43 @@ export function ReceptionOrdersPanel({
       await Swal.fire({
         icon: "error",
         title: "Unable to update dish",
+        text: error.message || "Check your permissions and try again.",
+      });
+      return;
+    }
+
+    router.refresh();
+  }
+
+  async function deletePendingOrder(order: OrderRecord) {
+    const { value: reason, isConfirmed } = await Swal.fire<string>({
+      icon: "warning",
+      title: `Cancel & delete ${order.order_ref}?`,
+      text: "The customer will be notified that this order was cancelled and can place a new order.",
+      input: "text",
+      inputLabel: "Reason (optional)",
+      inputPlaceholder: "e.g. Item unavailable or customer requested change",
+      showCancelButton: true,
+      confirmButtonText: "Delete order",
+      cancelButtonText: "Keep order",
+    });
+
+    if (!isConfirmed) {
+      return;
+    }
+
+    setUpdatingKey(`cancel-${order.id}`);
+    const supabase = createClient();
+    const { error } = await supabase.rpc("reception_cancel_order", {
+      p_order_id: order.id,
+      p_reason: reason?.trim() || null,
+    });
+    setUpdatingKey(null);
+
+    if (error) {
+      await Swal.fire({
+        icon: "error",
+        title: "Unable to cancel order",
         text: error.message || "Check your permissions and try again.",
       });
       return;
@@ -350,6 +387,20 @@ export function ReceptionOrdersPanel({
                         : "Waiting on assigned staff stage"}
                     </p>
                   )}
+                  {order.status === "pending" &&
+                  hasPermission(profile, "order_cancel") ? (
+                    <button
+                      type="button"
+                      disabled={updatingKey === `cancel-${order.id}`}
+                      onClick={() => deletePendingOrder(order)}
+                      className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-destructive/30 bg-white px-3 text-xs font-semibold text-destructive transition hover:bg-destructive/5 disabled:opacity-60"
+                    >
+                      <Trash2 aria-hidden="true" size={14} />
+                      {updatingKey === `cancel-${order.id}`
+                        ? "Deleting..."
+                        : "Delete / cancel order"}
+                    </button>
+                  ) : null}
                 </div>
               </article>
             );

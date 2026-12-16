@@ -97,7 +97,10 @@ export function KitchenBoard({
   const visibleOrders = useMemo(() => {
     if (filter === "active") {
       return orders.filter(
-        (order) => order.status !== "pending" && order.status !== "completed",
+        (order) =>
+          order.status !== "pending" &&
+          order.status !== "completed" &&
+          order.status !== "cancelled",
       );
     }
     return orders.filter((order) => order.status === filter);
@@ -153,7 +156,10 @@ export function KitchenBoard({
           const count =
             tab.key === "active"
               ? orders.filter(
-                  (o) => o.status !== "pending" && o.status !== "completed",
+                  (o) =>
+                    o.status !== "pending" &&
+                    o.status !== "completed" &&
+                    o.status !== "cancelled",
                 ).length
               : orders.filter((o) => o.status === tab.key).length;
 

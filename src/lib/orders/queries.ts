@@ -100,7 +100,7 @@ export async function getSessionOrders(
   const { data: orders, error: ordersError } = await supabase
     .from("orders")
     .select(
-      "id, order_ref, dining_session_id, status, notes, created_at, updated_at",
+      "id, order_ref, dining_session_id, status, notes, cancel_reason, created_at, updated_at",
     )
     .eq("dining_session_id", sessionId)
     .order("created_at", { ascending: false });
@@ -131,6 +131,7 @@ export async function getSessionOrders(
       table_number: tableNumber,
       status: order.status as OrderStatus,
       notes: order.notes,
+      cancel_reason: order.cancel_reason ?? null,
       created_at: order.created_at,
       updated_at: order.updated_at,
       items,
@@ -146,7 +147,7 @@ export async function getKitchenOrders(): Promise<OrderRecord[]> {
   const { data: orders, error: ordersError } = await supabase
     .from("orders")
     .select(
-      "id, order_ref, dining_session_id, status, notes, created_at, updated_at",
+      "id, order_ref, dining_session_id, status, notes, cancel_reason, created_at, updated_at",
     )
     .order("created_at", { ascending: true })
     .limit(100);
@@ -199,6 +200,7 @@ export async function getKitchenOrders(): Promise<OrderRecord[]> {
       table_number: sessionTableMap.get(order.dining_session_id) ?? "?",
       status: order.status as OrderStatus,
       notes: order.notes,
+      cancel_reason: order.cancel_reason ?? null,
       created_at: order.created_at,
       updated_at: order.updated_at,
       items,

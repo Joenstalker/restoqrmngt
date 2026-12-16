@@ -5,6 +5,7 @@ export const orderStatuses = [
   "ready",
   "served",
   "completed",
+  "cancelled",
 ] as const;
 
 export type OrderStatus = (typeof orderStatuses)[number];
@@ -34,6 +35,7 @@ export type OrderRecord = {
   table_number: string;
   status: OrderStatus;
   notes: string | null;
+  cancel_reason: string | null;
   created_at: string;
   updated_at: string;
   items: OrderItemSnapshot[];

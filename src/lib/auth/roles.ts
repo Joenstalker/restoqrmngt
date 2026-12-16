@@ -11,6 +11,7 @@ export const appPermissions = [
   "manage_settings",
   "view_reports",
   "order_confirm",
+  "order_cancel",
   "order_prepare",
   "order_ready",
   "order_serve",
@@ -55,6 +56,10 @@ export const permissionDetails: Record<
     label: "Order: Confirm & send to kitchen",
     description: "Accept awaiting reception orders and forward them to the kitchen.",
   },
+  order_cancel: {
+    label: "Order: Cancel / delete pending",
+    description: "Cancel or delete pending orders before they are sent to the kitchen.",
+  },
   order_prepare: {
     label: "Order: Start preparing",
     description: "Move confirmed kitchen orders into the preparing stage.",
@@ -79,6 +84,7 @@ export const defaultRolePermissions: Record<AppRole, readonly AppPermission[]> =
     "manage_tables",
     "view_kitchen",
     "order_confirm",
+    "order_cancel",
     "order_serve",
     "order_complete",
   ],

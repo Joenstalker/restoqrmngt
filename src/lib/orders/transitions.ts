@@ -51,6 +51,7 @@ export const orderStatusLabels: Record<OrderStatus, string> = {
   ready: "Ready to serve",
   served: "Served",
   completed: "Completed",
+  cancelled: "Cancelled",
 };
 
 export const orderStatusBadgeStyles: Record<OrderStatus, string> = {
@@ -60,4 +61,5 @@ export const orderStatusBadgeStyles: Record<OrderStatus, string> = {
   ready: "bg-emerald-100 text-emerald-900 border-emerald-300",
   served: "bg-teal-100 text-teal-900 border-teal-300",
   completed: "bg-secondary text-muted-foreground border-border",
+  cancelled: "bg-rose-100 text-rose-900 border-rose-300",
 };

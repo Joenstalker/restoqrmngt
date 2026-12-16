@@ -38,7 +38,9 @@ export default async function StaffPage() {
       supabase.from("payments").select("dining_session_id"),
     ]);
 
-  const activeOrders = allOrders.filter((order) => order.status !== "completed");
+  const activeOrders = allOrders.filter(
+    (order) => order.status !== "completed" && order.status !== "cancelled",
+  );
   const paidSessionIds = (paymentsResult.data ?? []).map(
     (p) => p.dining_session_id,
   );

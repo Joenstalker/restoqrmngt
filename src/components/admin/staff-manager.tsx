@@ -34,6 +34,7 @@ const permissionGroups: {
     permissions: [
       "manage_tables",
       "order_confirm",
+      "order_cancel",
       "order_serve",
       "order_complete",
     ],

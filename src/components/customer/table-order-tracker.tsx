@@ -74,7 +74,9 @@ export function TableOrderTracker({
     };
   }, [sessionId, router]);
 
-  const subtotal = orders.reduce((sum, order) => sum + order.total, 0);
+  const billableOrders = orders.filter((order) => order.status !== "cancelled");
+  const subtotal = billableOrders.reduce((sum, order) => sum + order.total, 0);
+  const progressSteps = orderStatuses.filter((step) => step !== "cancelled");
   const serviceCharge =
     subtotal === 0 || settings.service_charge_type === "none"
       ? 0
@@ -141,12 +143,17 @@ export function TableOrderTracker({
         <>
           <div className="space-y-4">
             {orders.map((order) => {
-              const currentStep = orderStatuses.indexOf(order.status);
+              const isCancelled = order.status === "cancelled";
+              const currentStep = (progressSteps as readonly string[]).indexOf(
+                order.status,
+              );
 
               return (
                 <article
                   key={order.id}
-                  className="rounded-2xl border border-border bg-white p-5"
+                  className={`rounded-2xl border bg-white p-5 ${
+                    isCancelled ? "border-rose-300 bg-rose-50/30" : "border-border"
+                  }`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
@@ -181,20 +188,40 @@ export function TableOrderTracker({
                     </div>
                   </div>
 
-                  <div className="mt-4 grid grid-cols-6 gap-1.5" aria-label="Order progress">
-                    {orderStatuses.map((step, index) => (
-                      <div key={step} className="space-y-1">
-                        <div
-                          className={`h-1.5 rounded-full ${
-                            index <= currentStep ? "bg-[#263d32]" : "bg-secondary"
-                          }`}
-                        />
-                        <p className="hidden text-[10px] text-muted-foreground sm:block">
-                          {orderStatusLabels[step]}
+                  {isCancelled ? (
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900">
+                      <div>
+                        <p className="font-semibold">
+                          This order was cancelled
+                        </p>
+                        <p className="mt-0.5 text-xs text-rose-800">
+                          {order.cancel_reason ||
+                            "Cancelled before kitchen preparation. You can place a new order anytime."}
                         </p>
                       </div>
-                    ))}
-                  </div>
+                      <Link
+                        href="/menu"
+                        className="inline-flex h-9 items-center rounded-full bg-[#263d32] px-4 text-xs font-semibold text-white hover:bg-[#385746]"
+                      >
+                        Order again
+                      </Link>
+                    </div>
+                  ) : (
+                    <div className="mt-4 grid grid-cols-6 gap-1.5" aria-label="Order progress">
+                      {progressSteps.map((step, index) => (
+                        <div key={step} className="space-y-1">
+                          <div
+                            className={`h-1.5 rounded-full ${
+                              index <= currentStep ? "bg-[#263d32]" : "bg-secondary"
+                            }`}
+                          />
+                          <p className="hidden text-[10px] text-muted-foreground sm:block">
+                            {orderStatusLabels[step]}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
 
                   <ul className="mt-4 divide-y divide-border text-sm">
                     {order.items.map((item) => (
@@ -256,7 +283,8 @@ export function TableOrderTracker({
                 </div>
               </div>
               <span className="rounded-full bg-secondary px-3 py-1 text-xs font-medium">
-                {orders.length} {orders.length === 1 ? "order" : "orders"}
+                {billableOrders.length}{" "}
+                {billableOrders.length === 1 ? "order" : "orders"}
               </span>
             </div>
 
