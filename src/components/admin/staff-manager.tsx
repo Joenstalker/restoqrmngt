@@ -1,6 +1,6 @@
 "use client";
 
-import { Eye, Shield, User, X } from "lucide-react";
+import { ChevronDown, Eye, Shield, User, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import Swal from "sweetalert2";
@@ -21,6 +21,42 @@ type AdminStaffProfile = UserProfile & {
   created_at?: string;
 };
 
+const permissionGroups: {
+  id: string;
+  title: string;
+  description: string;
+  permissions: AppPermission[];
+}[] = [
+  {
+    id: "reception",
+    title: "Reception & Floor Operations",
+    description: "Table QR management, order confirmation, serving, and completion.",
+    permissions: [
+      "manage_tables",
+      "order_confirm",
+      "order_serve",
+      "order_complete",
+    ],
+  },
+  {
+    id: "kitchen",
+    title: "Kitchen Management",
+    description: "Kitchen Display access and food preparation stages.",
+    permissions: ["view_kitchen", "order_prepare", "order_ready"],
+  },
+  {
+    id: "admin",
+    title: "Administration & Configuration",
+    description: "Overview, staff accounts, menu management, and restaurant settings.",
+    permissions: [
+      "view_overview",
+      "manage_staff",
+      "manage_menu",
+      "manage_settings",
+    ],
+  },
+];
+
 export function StaffManager({ profiles }: { profiles: AdminStaffProfile[] }) {
   const router = useRouter();
   const [fullName, setFullName] = useState("");
@@ -33,6 +69,11 @@ export function StaffManager({ profiles }: { profiles: AdminStaffProfile[] }) {
   );
   const [rbacProfile, setRbacProfile] = useState<AdminStaffProfile | null>(null);
   const [draftPermissions, setDraftPermissions] = useState<AppPermission[]>([]);
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({
+    reception: true,
+    kitchen: true,
+    admin: false,
+  });
   const [savingRbac, setSavingRbac] = useState(false);
   const [globalPermission, setGlobalPermission] =
     useState<AppPermission>("view_kitchen");
@@ -145,6 +186,28 @@ export function StaffManager({ profiles }: { profiles: AdminStaffProfile[] }) {
   function openRbacModal(profile: AdminStaffProfile) {
     setRbacProfile(profile);
     setDraftPermissions([...profile.permissions]);
+    setOpenGroups({
+      reception: true,
+      kitchen: true,
+      admin: false,
+    });
+  }
+
+  function toggleGroupOpen(groupId: string) {
+    setOpenGroups((current) => ({
+      ...current,
+      [groupId]: !current[groupId],
+    }));
+  }
+
+  function setGroupPermissions(groupPermissions: AppPermission[], enable: boolean) {
+    setDraftPermissions((current) => {
+      if (enable) {
+        return Array.from(new Set([...current, ...groupPermissions]));
+      }
+      const removeSet = new Set(groupPermissions);
+      return current.filter((perm) => !removeSet.has(perm));
+    });
   }
 
   function toggleDraftPermission(permission: AppPermission) {
@@ -503,58 +566,155 @@ export function StaffManager({ profiles }: { profiles: AdminStaffProfile[] }) {
           aria-modal="true"
           aria-label={`RBAC permissions for ${rbacProfile.full_name}`}
         >
-          <div className="w-full max-w-lg rounded-2xl border border-border bg-white p-6 shadow-xl">
-            <div className="flex items-start justify-between gap-4">
+          <div className="flex max-h-[88vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-border bg-white shadow-xl">
+            <div className="flex items-start justify-between gap-4 border-b border-border px-6 py-4">
               <div>
                 <h2 className="text-lg font-semibold">
                   RBAC permissions — {rbacProfile.full_name}
                 </h2>
-                <p className="mt-1 text-xs text-muted-foreground">
+                <p className="mt-0.5 text-xs text-muted-foreground">
                   {rbacProfile.role === "admin"
                     ? "Administrators always retain full access."
-                    : "Choose which dashboards and capabilities this employee can access."}
+                    : "Expand a section to grant all, deselect all, or toggle individual permissions."}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setRbacProfile(null)}
                 aria-label="Close permissions dialog"
-                className="grid size-8 place-items-center rounded-full hover:bg-secondary"
+                className="grid size-8 shrink-0 place-items-center rounded-full hover:bg-secondary"
               >
                 <X aria-hidden="true" size={18} />
               </button>
             </div>
 
-            <div className="mt-5 space-y-2.5">
-              {appPermissions.map((permission) => {
+            {rbacProfile.role !== "admin" ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-secondary/40 px-6 py-2.5">
+                <span className="text-xs font-medium text-muted-foreground">
+                  {draftPermissions.length} of {appPermissions.length} permissions enabled
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={savingRbac}
+                    onClick={() => setDraftPermissions([...appPermissions])}
+                    className="rounded-lg border border-border bg-white px-2.5 py-1 text-xs font-medium hover:bg-secondary disabled:opacity-60"
+                  >
+                    Grant all
+                  </button>
+                  <button
+                    type="button"
+                    disabled={savingRbac}
+                    onClick={() => setDraftPermissions([])}
+                    className="rounded-lg border border-border bg-white px-2.5 py-1 text-xs font-medium hover:bg-secondary disabled:opacity-60"
+                  >
+                    Deselect all
+                  </button>
+                </div>
+              </div>
+            ) : null}
+
+            <div className="flex-1 space-y-3 overflow-y-auto px-6 py-4">
+              {permissionGroups.map((group) => {
                 const isAdmin = rbacProfile.role === "admin";
-                const checked = isAdmin || draftPermissions.includes(permission);
-                const detail = permissionDetails[permission];
+                const isOpen = Boolean(openGroups[group.id]);
+                const selectedInGroup = isAdmin
+                  ? group.permissions.length
+                  : group.permissions.filter((p) =>
+                      draftPermissions.includes(p),
+                    ).length;
+                const allGroupSelected =
+                  selectedInGroup === group.permissions.length;
 
                 return (
-                  <label
-                    key={permission}
-                    className="flex cursor-pointer items-start gap-3 rounded-xl border border-border p-3 hover:bg-secondary/50"
+                  <div
+                    key={group.id}
+                    className="overflow-hidden rounded-xl border border-border bg-white"
                   >
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      disabled={isAdmin || savingRbac}
-                      onChange={() => toggleDraftPermission(permission)}
-                      className="mt-1 size-4 accent-primary"
-                    />
-                    <span>
-                      <span className="block text-sm font-medium">{detail.label}</span>
-                      <span className="block text-xs text-muted-foreground">
-                        {detail.description}
-                      </span>
-                    </span>
-                  </label>
+                    <div className="flex flex-wrap items-center justify-between gap-2 bg-secondary/35 px-4 py-3">
+                      <button
+                        type="button"
+                        onClick={() => toggleGroupOpen(group.id)}
+                        aria-expanded={isOpen}
+                        className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+                      >
+                        <ChevronDown
+                          aria-hidden="true"
+                          size={16}
+                          className={`shrink-0 text-muted-foreground transition-transform ${
+                            isOpen ? "rotate-180" : ""
+                          }`}
+                        />
+                        <span className="min-w-0">
+                          <span className="block text-sm font-semibold">
+                            {group.title}
+                          </span>
+                          <span className="block text-xs text-muted-foreground">
+                            {group.description}
+                          </span>
+                        </span>
+                      </button>
+
+                      <div className="flex items-center gap-2">
+                        <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                          {selectedInGroup}/{group.permissions.length}
+                        </span>
+                        {!isAdmin ? (
+                          <button
+                            type="button"
+                            disabled={savingRbac}
+                            onClick={() =>
+                              setGroupPermissions(
+                                group.permissions,
+                                !allGroupSelected,
+                              )
+                            }
+                            className="rounded-lg border border-border bg-white px-2.5 py-1 text-xs font-medium hover:bg-secondary disabled:opacity-60"
+                          >
+                            {allGroupSelected ? "Deselect all" : "Grant all"}
+                          </button>
+                        ) : null}
+                      </div>
+                    </div>
+
+                    {isOpen ? (
+                      <div className="divide-y divide-border border-t border-border">
+                        {group.permissions.map((permission) => {
+                          const checked =
+                            isAdmin || draftPermissions.includes(permission);
+                          const detail = permissionDetails[permission];
+
+                          return (
+                            <label
+                              key={permission}
+                              className="flex cursor-pointer items-start gap-3 px-4 py-3 hover:bg-secondary/30"
+                            >
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                disabled={isAdmin || savingRbac}
+                                onChange={() => toggleDraftPermission(permission)}
+                                className="mt-1 size-4 accent-primary"
+                              />
+                              <span>
+                                <span className="block text-sm font-medium">
+                                  {detail.label}
+                                </span>
+                                <span className="block text-xs text-muted-foreground">
+                                  {detail.description}
+                                </span>
+                              </span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    ) : null}
+                  </div>
                 );
               })}
             </div>
 
-            <div className="mt-6 flex justify-end gap-2">
+            <div className="flex justify-end gap-2 border-t border-border px-6 py-4">
               <button
                 type="button"
                 onClick={() => setRbacProfile(null)}
