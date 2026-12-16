@@ -1,24 +1,69 @@
+"use client";
+
+import {
+  ChefHat,
+  ConciergeBell,
+  LayoutDashboard,
+  Menu,
+  UserCircle,
+  Users,
+  UtensilsCrossed,
+  X,
+} from "lucide-react";
 import Link from "next/link";
-import type { ReactNode } from "react";
-import type { AppRole, UserProfile } from "@/lib/auth/roles";
+import { usePathname } from "next/navigation";
+import { useState, type ReactNode } from "react";
+import {
+  hasPermission,
+  type AppPermission,
+  type UserProfile,
+} from "@/lib/auth/roles";
+import { cn } from "@/lib/utils";
 import { LogoutButton } from "./logout-button";
 
-const navigation: Record<AppRole, { href: string; label: string }[]> = {
-  admin: [
-    { href: "/admin", label: "Overview" },
-    { href: "/staff", label: "Reception desk" },
-    { href: "/kitchen", label: "Kitchen display" },
-    { href: "/account", label: "My account" },
-  ],
-  staff: [
-    { href: "/staff", label: "Reception desk" },
-    { href: "/kitchen", label: "Kitchen display" },
-    { href: "/account", label: "My account" },
-  ],
-  kitchen: [
-    { href: "/kitchen", label: "Kitchen display" },
-    { href: "/account", label: "My account" },
-  ],
+type NavItem = {
+  href: string;
+  label: string;
+  permission?: AppPermission;
+  icon: typeof LayoutDashboard;
+};
+
+const navItems: NavItem[] = [
+  {
+    href: "/admin",
+    label: "Overview",
+    permission: "view_overview",
+    icon: LayoutDashboard,
+  },
+  {
+    href: "/admin/staff",
+    label: "Staff management",
+    permission: "manage_staff",
+    icon: Users,
+  },
+  {
+    href: "/staff",
+    label: "Reception desk",
+    permission: "manage_tables",
+    icon: ConciergeBell,
+  },
+  {
+    href: "/kitchen",
+    label: "Kitchen display",
+    permission: "view_kitchen",
+    icon: ChefHat,
+  },
+  {
+    href: "/account",
+    label: "My account",
+    icon: UserCircle,
+  },
+];
+
+const roleLabels: Record<UserProfile["role"], string> = {
+  admin: "Administrator",
+  staff: "Restaurant staff",
+  kitchen: "Kitchen staff",
 };
 
 export function DashboardShell({
@@ -28,60 +73,125 @@ export function DashboardShell({
   profile: UserProfile;
   children: ReactNode;
 }) {
+  const pathname = usePathname();
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
+  const visibleNavItems = navItems.filter(
+    (item) => !item.permission || hasPermission(profile, item.permission),
+  );
+
+  const initials = profile.full_name
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join("");
+
   return (
-    <div className="min-h-screen bg-secondary/60 md:grid md:grid-cols-[240px_1fr]">
-      <aside className="border-b border-border bg-white p-5 md:min-h-screen md:border-r md:border-b-0">
-        <Link className="font-semibold tracking-tight text-primary" href="/">
-          Restaurant operations
-        </Link>
-        <p className="mt-1 text-xs text-muted-foreground">
-          {profile.role === "admin"
-            ? "Administrator"
-            : profile.role === "staff"
-              ? "Reception team"
-              : "Kitchen staff"}
-        </p>
-        <nav className="mt-7 flex gap-2 overflow-x-auto md:flex-col">
-          {navigation[profile.role].map((item) => (
-            <Link
-              className="shrink-0 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
-              href={item.href}
-              key={item.href}
-            >
-              {item.label}
-            </Link>
-          ))}
-        </nav>
-      </aside>
-      <div className="min-w-0">
-        <header className="flex items-center justify-between border-b border-border bg-white px-5 py-4 sm:px-8">
-          <Link href="/account" className="flex items-center gap-3 group">
-            <span className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-full border border-border bg-secondary text-xs font-semibold text-primary">
-              {profile.avatar_url ? (
-                <img
-                  src={profile.avatar_url}
-                  alt={profile.full_name}
-                  className="size-full object-cover"
-                />
-              ) : (
-                profile.full_name
-                  .split(" ")
-                  .filter(Boolean)
-                  .slice(0, 2)
-                  .map((part) => part[0]?.toUpperCase())
-                  .join("")
-              )}
+    <div className="flex min-h-screen flex-col bg-secondary/60">
+      <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between border-b border-border bg-white px-4 sm:px-6">
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setMobileNavOpen((open) => !open)}
+            aria-label={mobileNavOpen ? "Close navigation" : "Open navigation"}
+            aria-expanded={mobileNavOpen}
+            className="grid size-9 place-items-center rounded-lg border border-border hover:bg-secondary md:hidden"
+          >
+            {mobileNavOpen ? (
+              <X aria-hidden="true" size={18} />
+            ) : (
+              <Menu aria-hidden="true" size={18} />
+            )}
+          </button>
+
+          <Link
+            href="/"
+            className="flex items-center gap-2.5 font-semibold tracking-tight text-primary"
+          >
+            <span className="grid size-8 place-items-center rounded-full bg-primary text-primary-foreground">
+              <UtensilsCrossed aria-hidden="true" size={15} />
             </span>
-            <span>
-              <p className="text-sm font-medium group-hover:underline">
-                {profile.full_name}
-              </p>
-              <p className="text-xs text-muted-foreground">{profile.email}</p>
-            </span>
+            <span>Restaurant operations</span>
           </Link>
-          <LogoutButton />
-        </header>
-        <main className="mx-auto w-full max-w-7xl p-5 sm:p-8">{children}</main>
+
+          <span className="hidden rounded-full bg-secondary px-2.5 py-0.5 text-xs font-medium text-muted-foreground sm:inline-block">
+            {roleLabels[profile.role]}
+          </span>
+        </div>
+
+        <Link href="/account" className="group flex items-center gap-3">
+          <div className="hidden text-right sm:block">
+            <p className="text-sm font-medium group-hover:underline">
+              {profile.full_name}
+            </p>
+            <p className="text-xs text-muted-foreground">{profile.email}</p>
+          </div>
+          <span className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-full border border-border bg-secondary text-xs font-semibold text-primary">
+            {profile.avatar_url ? (
+              <img
+                src={profile.avatar_url}
+                alt={profile.full_name}
+                className="size-full object-cover"
+              />
+            ) : (
+              initials
+            )}
+          </span>
+        </Link>
+      </header>
+
+      <div className="flex flex-1">
+        <aside
+          className={cn(
+            "fixed inset-y-16 left-0 z-20 flex w-64 flex-col justify-between border-r border-border bg-white p-4 transition-transform md:static md:inset-y-auto md:translate-x-0",
+            mobileNavOpen ? "translate-x-0 shadow-xl" : "-translate-x-full",
+          )}
+        >
+          <nav aria-label="Dashboard navigation" className="space-y-1">
+            {visibleNavItems.map((item) => {
+              const Icon = item.icon;
+              const isActive =
+                item.href === "/admin"
+                  ? pathname === "/admin"
+                  : pathname === item.href || pathname.startsWith(`${item.href}/`);
+
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => setMobileNavOpen(false)}
+                  className={cn(
+                    "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+                    isActive
+                      ? "bg-primary text-primary-foreground"
+                      : "text-muted-foreground hover:bg-secondary hover:text-foreground",
+                  )}
+                >
+                  <Icon aria-hidden="true" size={17} />
+                  <span>{item.label}</span>
+                </Link>
+              );
+            })}
+          </nav>
+
+          <div className="border-t border-border pt-4">
+            <LogoutButton className="w-full justify-start" />
+          </div>
+        </aside>
+
+        {mobileNavOpen ? (
+          <button
+            type="button"
+            aria-label="Close navigation overlay"
+            onClick={() => setMobileNavOpen(false)}
+            className="fixed inset-0 top-16 z-10 bg-black/30 md:hidden"
+          />
+        ) : null}
+
+        <main className="min-w-0 flex-1 p-5 sm:p-8">
+          <div className="mx-auto w-full max-w-7xl">{children}</div>
+        </main>
       </div>
     </div>
   );

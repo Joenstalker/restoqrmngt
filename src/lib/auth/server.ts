@@ -2,8 +2,17 @@ import "server-only";
 
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import type { AppRole, UserProfile } from "@/lib/auth/roles";
+import {
+  appPermissions,
+  defaultRolePermissions,
+  hasPermission,
+  type AppPermission,
+  type AppRole,
+  type UserProfile,
+} from "@/lib/auth/roles";
 import { createClient } from "@/lib/supabase/server";
+
+const permissionSet = new Set<string>(appPermissions);
 
 const profileSchema = z.object({
   id: z.string().uuid(),
@@ -11,6 +20,7 @@ const profileSchema = z.object({
   email: z.string().email(),
   role: z.enum(["admin", "staff", "kitchen"]),
   is_active: z.boolean(),
+  permissions: z.array(z.string()).nullable().optional(),
   phone: z.string().nullable().optional().default(null),
   bio: z.string().nullable().optional().default(null),
   avatar_path: z.string().nullable().optional().default(null),
@@ -43,7 +53,9 @@ export async function getStaffProfile(): Promise<UserProfile | null> {
   const supabase = await createClient();
   const { data: profile, error } = await supabase
     .from("user_profiles")
-    .select("id, full_name, email, role, is_active, phone, bio, avatar_path")
+    .select(
+      "id, full_name, email, role, is_active, permissions, phone, bio, avatar_path",
+    )
     .eq("id", subject)
     .maybeSingle();
 
@@ -57,6 +69,14 @@ export async function getStaffProfile(): Promise<UserProfile | null> {
     return null;
   }
 
+  const normalizedPermissions = (
+    parsedProfile.data.permissions && parsedProfile.data.permissions.length > 0
+      ? parsedProfile.data.permissions.filter((item): item is AppPermission =>
+          permissionSet.has(item),
+        )
+      : [...defaultRolePermissions[parsedProfile.data.role]]
+  );
+
   let avatarUrl: string | null = null;
   if (parsedProfile.data.avatar_path) {
     const { data: signed } = await supabase.storage
@@ -66,7 +86,15 @@ export async function getStaffProfile(): Promise<UserProfile | null> {
   }
 
   return {
-    ...parsedProfile.data,
+    id: parsedProfile.data.id,
+    full_name: parsedProfile.data.full_name,
+    email: parsedProfile.data.email,
+    role: parsedProfile.data.role,
+    is_active: parsedProfile.data.is_active,
+    permissions: normalizedPermissions,
+    phone: parsedProfile.data.phone,
+    bio: parsedProfile.data.bio,
+    avatar_path: parsedProfile.data.avatar_path,
     avatar_url: avatarUrl,
   };
 }
@@ -81,6 +109,22 @@ export async function requireStaffRole(
   }
 
   if (!allowedRoles.includes(profile.role)) {
+    redirect("/unauthorized");
+  }
+
+  return profile;
+}
+
+export async function requirePermission(
+  permission: AppPermission,
+): Promise<UserProfile> {
+  const profile = await getStaffProfile();
+
+  if (!profile) {
+    redirect("/login");
+  }
+
+  if (!hasPermission(profile, permission)) {
     redirect("/unauthorized");
   }
 

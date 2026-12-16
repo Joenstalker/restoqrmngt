@@ -2,12 +2,60 @@ export const appRoles = ["admin", "staff", "kitchen"] as const;
 
 export type AppRole = (typeof appRoles)[number];
 
+export const appPermissions = [
+  "view_overview",
+  "manage_staff",
+  "manage_tables",
+  "view_kitchen",
+  "manage_menu",
+  "manage_settings",
+] as const;
+
+export type AppPermission = (typeof appPermissions)[number];
+
+export const permissionDetails: Record<
+  AppPermission,
+  { label: string; description: string }
+> = {
+  view_overview: {
+    label: "Overview dashboard",
+    description: "View operational summary, table counts, and staff overview.",
+  },
+  manage_staff: {
+    label: "Staff & RBAC management",
+    description: "Invite employees, view profiles, and manage roles & access.",
+  },
+  manage_tables: {
+    label: "Reception desk",
+    description: "Create tables, assign dining sessions, and manage QR access.",
+  },
+  view_kitchen: {
+    label: "Kitchen display",
+    description: "View and update incoming food preparation orders.",
+  },
+  manage_menu: {
+    label: "Menu management",
+    description: "Create, edit, and upload images for menu items.",
+  },
+  manage_settings: {
+    label: "Restaurant settings",
+    description: "Configure restaurant details and service-charge rules.",
+  },
+};
+
+export const defaultRolePermissions: Record<AppRole, readonly AppPermission[]> = {
+  admin: appPermissions,
+  staff: ["manage_tables", "view_kitchen"],
+  kitchen: ["view_kitchen"],
+};
+
 export type UserProfile = {
   id: string;
   full_name: string;
   email: string;
   role: AppRole;
   is_active: boolean;
+  permissions: AppPermission[];
   phone: string | null;
   bio: string | null;
   avatar_path: string | null;
@@ -19,3 +67,32 @@ export const roleHomes: Record<AppRole, string> = {
   staff: "/staff",
   kitchen: "/kitchen",
 };
+
+export function hasPermission(
+  profile: Pick<UserProfile, "role" | "is_active" | "permissions">,
+  permission: AppPermission,
+): boolean {
+  if (!profile.is_active) {
+    return false;
+  }
+  if (profile.role === "admin") {
+    return true;
+  }
+  return profile.permissions.includes(permission);
+}
+
+export function getHomeForProfile(profile: UserProfile): string {
+  if (hasPermission(profile, "view_overview")) {
+    return "/admin";
+  }
+  if (hasPermission(profile, "manage_tables")) {
+    return "/staff";
+  }
+  if (hasPermission(profile, "view_kitchen")) {
+    return "/kitchen";
+  }
+  if (hasPermission(profile, "manage_staff")) {
+    return "/admin/staff";
+  }
+  return "/account";
+}

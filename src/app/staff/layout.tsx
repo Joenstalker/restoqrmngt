@@ -1,11 +1,11 @@
 import { DashboardShell } from "@/components/auth/dashboard-shell";
-import { requireStaffRole } from "@/lib/auth/server";
+import { requirePermission } from "@/lib/auth/server";
 
 export const instant = false;
 
 export default async function StaffLayout({
   children,
 }: LayoutProps<"/staff">) {
-  const profile = await requireStaffRole(["admin", "staff"]);
+  const profile = await requirePermission("manage_tables");
   return <DashboardShell profile={profile}>{children}</DashboardShell>;
 }

@@ -1,10 +1,18 @@
 "use client";
 
-import { Eye, User, X } from "lucide-react";
+import { Eye, Shield, User, X } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import Swal from "sweetalert2";
 import { z } from "zod";
-import { appRoles, type AppRole, type UserProfile } from "@/lib/auth/roles";
+import {
+  appPermissions,
+  appRoles,
+  permissionDetails,
+  type AppPermission,
+  type AppRole,
+  type UserProfile,
+} from "@/lib/auth/roles";
 import { createClient } from "@/lib/supabase/browser";
 
 const roleSchema = z.enum(appRoles);
@@ -14,6 +22,7 @@ type AdminStaffProfile = UserProfile & {
 };
 
 export function StaffManager({ profiles }: { profiles: AdminStaffProfile[] }) {
+  const router = useRouter();
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<AppRole>("staff");
@@ -22,12 +31,19 @@ export function StaffManager({ profiles }: { profiles: AdminStaffProfile[] }) {
   const [selectedProfile, setSelectedProfile] = useState<AdminStaffProfile | null>(
     null,
   );
+  const [rbacProfile, setRbacProfile] = useState<AdminStaffProfile | null>(null);
+  const [draftPermissions, setDraftPermissions] = useState<AppPermission[]>([]);
+  const [savingRbac, setSavingRbac] = useState(false);
+  const [globalPermission, setGlobalPermission] =
+    useState<AppPermission>("view_kitchen");
+  const [applyingGlobal, setApplyingGlobal] = useState(false);
 
   async function invokeFunction(body: Record<string, string>) {
     const supabase = createClient();
     const { error } = await supabase.functions.invoke("manage-staff", { body });
     if (error) {
-      let detail = "Check your connection and administrator permissions, then try again.";
+      let detail =
+        "Check your connection and administrator permissions, then try again.";
       const context = (error as { context?: Response }).context;
       if (context && typeof context.json === "function") {
         try {
@@ -126,6 +142,94 @@ export function StaffManager({ profiles }: { profiles: AdminStaffProfile[] }) {
     setPendingId(null);
   }
 
+  function openRbacModal(profile: AdminStaffProfile) {
+    setRbacProfile(profile);
+    setDraftPermissions([...profile.permissions]);
+  }
+
+  function toggleDraftPermission(permission: AppPermission) {
+    setDraftPermissions((current) =>
+      current.includes(permission)
+        ? current.filter((item) => item !== permission)
+        : [...current, permission],
+    );
+  }
+
+  async function saveUserPermissions() {
+    if (!rbacProfile) {
+      return;
+    }
+
+    setSavingRbac(true);
+    const supabase = createClient();
+    const { error } = await supabase.rpc("admin_set_user_permissions", {
+      p_target_id: rbacProfile.id,
+      p_permissions: draftPermissions,
+    });
+    setSavingRbac(false);
+
+    if (error) {
+      await Swal.fire({
+        icon: "error",
+        title: "Unable to save permissions",
+        text: error.message || "Administrator permission required.",
+      });
+      return;
+    }
+
+    setRbacProfile(null);
+    await Swal.fire({
+      icon: "success",
+      title: "Permissions updated",
+      timer: 1300,
+      showConfirmButton: false,
+    });
+    router.refresh();
+  }
+
+  async function applyGlobalPermission(enabled: boolean) {
+    const label = permissionDetails[globalPermission].label;
+    const confirmation = await Swal.fire({
+      icon: "warning",
+      title: enabled
+        ? `Grant "${label}" to all active users?`
+        : `Revoke "${label}" from non-admin users?`,
+      text: enabled
+        ? "Every active staff and kitchen account will receive this permission."
+        : "Non-admin accounts will lose this permission. Admin accounts keep full access.",
+      showCancelButton: true,
+      confirmButtonText: enabled ? "Grant to all" : "Revoke from non-admins",
+    });
+    if (!confirmation.isConfirmed) {
+      return;
+    }
+
+    setApplyingGlobal(true);
+    const supabase = createClient();
+    const { error } = await supabase.rpc("admin_grant_permission_to_all", {
+      p_permission: globalPermission,
+      p_enabled: enabled,
+    });
+    setApplyingGlobal(false);
+
+    if (error) {
+      await Swal.fire({
+        icon: "error",
+        title: "Unable to update global permissions",
+        text: error.message || "Administrator permission required.",
+      });
+      return;
+    }
+
+    await Swal.fire({
+      icon: "success",
+      title: "Global permissions updated",
+      timer: 1300,
+      showConfirmButton: false,
+    });
+    router.refresh();
+  }
+
   return (
     <div className="space-y-6">
       <form
@@ -181,8 +285,53 @@ export function StaffManager({ profiles }: { profiles: AdminStaffProfile[] }) {
         </button>
       </form>
 
+      <section className="rounded-xl border border-border bg-white p-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h2 className="text-sm font-semibold">
+              Global RBAC — Grant or revoke access for all users
+            </h2>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Apply a permission across every active staff and kitchen account at once.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Permission to apply globally"
+              value={globalPermission}
+              onChange={(event) =>
+                setGlobalPermission(event.target.value as AppPermission)
+              }
+              className="h-9 rounded-lg border border-input bg-white px-3 text-sm"
+            >
+              {appPermissions.map((perm) => (
+                <option key={perm} value={perm}>
+                  {permissionDetails[perm].label}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              disabled={applyingGlobal}
+              onClick={() => applyGlobalPermission(true)}
+              className="h-9 rounded-lg bg-primary px-3 text-xs font-medium text-primary-foreground disabled:opacity-60"
+            >
+              Grant to all
+            </button>
+            <button
+              type="button"
+              disabled={applyingGlobal}
+              onClick={() => applyGlobalPermission(false)}
+              className="h-9 rounded-lg border border-border px-3 text-xs font-medium hover:bg-secondary disabled:opacity-60"
+            >
+              Revoke from non-admins
+            </button>
+          </div>
+        </div>
+      </section>
+
       <div className="overflow-hidden rounded-xl border border-border bg-white">
-        <div className="grid grid-cols-2 gap-3 border-b border-border px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground sm:grid-cols-[1fr_130px_100px_190px]">
+        <div className="grid grid-cols-2 gap-3 border-b border-border px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground sm:grid-cols-[1fr_120px_90px_270px]">
           <span className="col-span-2 sm:col-span-1">Employee</span>
           <span className="hidden sm:block">Role</span>
           <span>Status</span>
@@ -190,13 +339,13 @@ export function StaffManager({ profiles }: { profiles: AdminStaffProfile[] }) {
         </div>
         {profiles.map((profile) => (
           <div
-            className="grid grid-cols-2 items-center gap-3 border-b border-border px-4 py-3 last:border-0 sm:grid-cols-[1fr_130px_100px_190px]"
+            className="grid grid-cols-2 items-center gap-3 border-b border-border px-4 py-3 last:border-0 sm:grid-cols-[1fr_120px_90px_270px]"
             key={profile.id}
           >
             <button
               type="button"
               onClick={() => setSelectedProfile(profile)}
-              className="col-span-2 flex min-w-0 items-center gap-3 text-left sm:col-span-1 group"
+              className="group col-span-2 flex min-w-0 items-center gap-3 text-left sm:col-span-1"
             >
               <span className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-full border border-border bg-secondary text-xs font-semibold text-primary">
                 {profile.avatar_url ? (
@@ -240,7 +389,7 @@ export function StaffManager({ profiles }: { profiles: AdminStaffProfile[] }) {
             <span className="text-xs text-muted-foreground">
               {profile.is_active ? "Active" : "Inactive"}
             </span>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 className="inline-flex items-center gap-1 rounded-lg border border-border px-2.5 py-2 text-xs font-medium hover:bg-secondary"
                 onClick={() => setSelectedProfile(profile)}
@@ -248,6 +397,14 @@ export function StaffManager({ profiles }: { profiles: AdminStaffProfile[] }) {
               >
                 <Eye aria-hidden="true" size={13} />
                 View
+              </button>
+              <button
+                className="inline-flex items-center gap-1 rounded-lg border border-border px-2.5 py-2 text-xs font-medium hover:bg-secondary"
+                onClick={() => openRbacModal(profile)}
+                type="button"
+              >
+                <Shield aria-hidden="true" size={13} />
+                RBAC
               </button>
               <button
                 className="rounded-lg border border-border px-2.5 py-2 text-xs font-medium hover:bg-secondary disabled:opacity-60"
@@ -335,6 +492,85 @@ export function StaffManager({ profiles }: { profiles: AdminStaffProfile[] }) {
                 </dd>
               </div>
             </dl>
+          </div>
+        </div>
+      ) : null}
+
+      {rbacProfile ? (
+        <div
+          className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`RBAC permissions for ${rbacProfile.full_name}`}
+        >
+          <div className="w-full max-w-lg rounded-2xl border border-border bg-white p-6 shadow-xl">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2 className="text-lg font-semibold">
+                  RBAC permissions — {rbacProfile.full_name}
+                </h2>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {rbacProfile.role === "admin"
+                    ? "Administrators always retain full access."
+                    : "Choose which dashboards and capabilities this employee can access."}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRbacProfile(null)}
+                aria-label="Close permissions dialog"
+                className="grid size-8 place-items-center rounded-full hover:bg-secondary"
+              >
+                <X aria-hidden="true" size={18} />
+              </button>
+            </div>
+
+            <div className="mt-5 space-y-2.5">
+              {appPermissions.map((permission) => {
+                const isAdmin = rbacProfile.role === "admin";
+                const checked = isAdmin || draftPermissions.includes(permission);
+                const detail = permissionDetails[permission];
+
+                return (
+                  <label
+                    key={permission}
+                    className="flex cursor-pointer items-start gap-3 rounded-xl border border-border p-3 hover:bg-secondary/50"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      disabled={isAdmin || savingRbac}
+                      onChange={() => toggleDraftPermission(permission)}
+                      className="mt-1 size-4 accent-primary"
+                    />
+                    <span>
+                      <span className="block text-sm font-medium">{detail.label}</span>
+                      <span className="block text-xs text-muted-foreground">
+                        {detail.description}
+                      </span>
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+
+            <div className="mt-6 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setRbacProfile(null)}
+                className="h-10 rounded-lg border border-border px-4 text-sm font-medium hover:bg-secondary"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={rbacProfile.role === "admin" || savingRbac}
+                onClick={saveUserPermissions}
+                className="h-10 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-60"
+              >
+                {savingRbac ? "Saving..." : "Save permissions"}
+              </button>
+            </div>
           </div>
         </div>
       ) : null}

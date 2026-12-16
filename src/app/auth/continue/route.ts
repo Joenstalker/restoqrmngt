@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getStaffProfile } from "@/lib/auth/server";
-import { roleHomes } from "@/lib/auth/roles";
+import { getHomeForProfile } from "@/lib/auth/roles";
 
 export async function GET(request: NextRequest) {
   const profile = await getStaffProfile();
@@ -9,5 +9,5 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(new URL("/unauthorized", request.url));
   }
 
-  return NextResponse.redirect(new URL(roleHomes[profile.role], request.url));
+  return NextResponse.redirect(new URL(getHomeForProfile(profile), request.url));
 }
