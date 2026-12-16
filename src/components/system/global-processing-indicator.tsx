@@ -103,9 +103,9 @@ export function GlobalProcessingIndicator() {
       role="status"
       aria-live="polite"
       aria-label="Processing"
-      className="pointer-events-none fixed inset-x-0 top-5 z-[100] flex justify-center bg-transparent"
+      className="pointer-events-none fixed inset-0 z-[100] flex items-center justify-center bg-transparent backdrop-blur-[2px]"
     >
-      <div className="flex items-center gap-3 bg-transparent px-2 py-1 drop-shadow-[0_2px_10px_rgba(255,255,255,0.92)]">
+      <div className="flex items-center gap-3 bg-transparent px-2 py-1 drop-shadow-[0_2px_12px_rgba(255,255,255,0.95)]">
         <span className="flex items-end gap-1" aria-hidden="true">
           <span
             className="animate-process-wave h-3.5 w-1 rounded-full bg-[#263d32]"
