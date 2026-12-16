@@ -12,7 +12,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import type { RestaurantSettings } from "@/lib/menu/types";
-import { orderStatuses, type OrderRecord, type OrderStatus } from "@/lib/orders/types";
+import {
+  orderStatusBadgeStyles,
+  orderStatusLabels,
+} from "@/lib/orders/transitions";
+import { orderStatuses, type OrderRecord } from "@/lib/orders/types";
 import { createClient } from "@/lib/supabase/browser";
 
 const pesoFormatter = new Intl.NumberFormat("en-PH", {
@@ -20,24 +24,6 @@ const pesoFormatter = new Intl.NumberFormat("en-PH", {
   currency: "PHP",
   minimumFractionDigits: 2,
 });
-
-const statusLabels: Record<OrderStatus, string> = {
-  pending: "Awaiting reception",
-  accepted: "Sent to kitchen",
-  preparing: "Preparing",
-  ready: "Ready to serve",
-  served: "Served",
-  completed: "Completed",
-};
-
-const statusBadgeStyles: Record<OrderStatus, string> = {
-  pending: "bg-amber-100 text-amber-900",
-  accepted: "bg-sky-100 text-sky-900",
-  preparing: "bg-indigo-100 text-indigo-900",
-  ready: "bg-emerald-100 text-emerald-900",
-  served: "bg-teal-100 text-teal-900",
-  completed: "bg-secondary text-muted-foreground",
-};
 
 export function TableOrderTracker({
   sessionId,
@@ -63,6 +49,17 @@ export function TableOrderTracker({
           schema: "public",
           table: "orders",
           filter: `dining_session_id=eq.${sessionId}`,
+        },
+        () => {
+          router.refresh();
+        },
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "order_items",
         },
         () => {
           router.refresh();
@@ -129,9 +126,9 @@ export function TableOrderTracker({
                       </span>
                     </div>
                     <span
-                      className={`rounded-full px-3 py-1 text-xs font-semibold ${statusBadgeStyles[order.status]}`}
+                      className={`rounded-full border px-3 py-1 text-xs font-semibold ${orderStatusBadgeStyles[order.status]}`}
                     >
-                      {statusLabels[order.status]}
+                      {orderStatusLabels[order.status]}
                     </span>
                   </div>
 
@@ -144,7 +141,7 @@ export function TableOrderTracker({
                           }`}
                         />
                         <p className="hidden text-[10px] text-muted-foreground sm:block">
-                          {statusLabels[step]}
+                          {orderStatusLabels[step]}
                         </p>
                       </div>
                     ))}
@@ -156,13 +153,27 @@ export function TableOrderTracker({
                         key={item.id}
                         className="flex items-center justify-between gap-4 py-2.5"
                       >
-                        <span>
-                          <span className="font-semibold text-[#263d32]">
-                            {item.quantity}×
-                          </span>{" "}
-                          {item.item_name_snapshot}
-                        </span>
-                        <span className="font-medium">
+                        <div className="min-w-0">
+                          <p>
+                            <span className="font-semibold text-[#263d32]">
+                              {item.quantity}×
+                            </span>{" "}
+                            {item.item_name_snapshot}
+                          </p>
+                          <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                            <span
+                              className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${orderStatusBadgeStyles[item.item_status]}`}
+                            >
+                              {orderStatusLabels[item.item_status]}
+                            </span>
+                            {item.serve_timing === "later" ? (
+                              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-900">
+                                Serve later
+                              </span>
+                            ) : null}
+                          </div>
+                        </div>
+                        <span className="shrink-0 font-medium">
                           {pesoFormatter.format(item.line_subtotal)}
                         </span>
                       </li>

@@ -58,6 +58,7 @@ export default function CustomerMenuPreview({
   const [activeCategory, setActiveCategory] = useState("All");
   const [search, setSearch] = useState("");
   const [cart, setCart] = useState<Record<string, number>>({});
+  const [serveLater, setServeLater] = useState<Record<string, boolean>>({});
   const [orderNotes, setOrderNotes] = useState("");
   const [submittingOrder, setSubmittingOrder] = useState(false);
   const submissionIdRef = useRef<string | null>(null);
@@ -154,6 +155,7 @@ export default function CustomerMenuPreview({
       p_items: cartItems.map((item) => ({
         menu_item_id: item.id,
         quantity: cart[item.id],
+        serve_timing: serveLater[item.id] ? "later" : "now",
       })),
       p_notes: orderNotes.trim() || null,
     });
@@ -170,6 +172,7 @@ export default function CustomerMenuPreview({
 
     submissionIdRef.current = null;
     setCart({});
+    setServeLater({});
     setOrderNotes("");
     setCartExpanded(false);
 
@@ -603,6 +606,24 @@ export default function CustomerMenuPreview({
                       <p className="mt-1 text-sm text-muted-foreground">
                         {pesoFormatter.format(item.price)} each
                       </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          submissionIdRef.current = null;
+                          setServeLater((current) => ({
+                            ...current,
+                            [item.id]: !current[item.id],
+                          }));
+                        }}
+                        className={`mt-2 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition ${
+                          serveLater[item.id]
+                            ? "border-[#b46b33]/40 bg-[#b46b33]/10 text-[#8a4d1f]"
+                            : "border-border bg-secondary/60 text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        <Clock3 aria-hidden="true" size={11} />
+                        {serveLater[item.id] ? "Serve later (Dessert)" : "Serve now"}
+                      </button>
                     </div>
                     <div className="flex items-center gap-3">
                       <button

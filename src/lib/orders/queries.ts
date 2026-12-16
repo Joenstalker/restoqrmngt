@@ -59,6 +59,37 @@ export async function getActiveGuestSession(): Promise<ActiveGuestSession | null
   return null;
 }
 
+type RawOrderItemRow = {
+  id: string;
+  order_id: string;
+  menu_item_id: string;
+  item_name_snapshot: string;
+  unit_price_snapshot: number | string;
+  quantity: number;
+  line_subtotal: number | string;
+  serve_timing?: string | null;
+  item_status?: string | null;
+};
+
+function groupOrderItems(rawItems: RawOrderItemRow[] | null | undefined) {
+  const itemsByOrder = new Map<string, OrderItemSnapshot[]>();
+  (rawItems ?? []).forEach((item) => {
+    const list = itemsByOrder.get(item.order_id) ?? [];
+    list.push({
+      id: item.id,
+      menu_item_id: item.menu_item_id,
+      item_name_snapshot: item.item_name_snapshot,
+      unit_price_snapshot: Number(item.unit_price_snapshot),
+      quantity: item.quantity,
+      line_subtotal: Number(item.line_subtotal),
+      serve_timing: item.serve_timing === "later" ? "later" : "now",
+      item_status: (item.item_status ?? "pending") as OrderStatus,
+    });
+    itemsByOrder.set(item.order_id, list);
+  });
+  return itemsByOrder;
+}
+
 export async function getSessionOrders(
   sessionId: string,
   tableNumber: string,
@@ -80,23 +111,11 @@ export async function getSessionOrders(
   const { data: rawItems } = await supabase
     .from("order_items")
     .select(
-      "id, order_id, menu_item_id, item_name_snapshot, unit_price_snapshot, quantity, line_subtotal",
+      "id, order_id, menu_item_id, item_name_snapshot, unit_price_snapshot, quantity, line_subtotal, serve_timing, item_status",
     )
     .in("order_id", orderIds);
 
-  const itemsByOrder = new Map<string, OrderItemSnapshot[]>();
-  (rawItems ?? []).forEach((item) => {
-    const list = itemsByOrder.get(item.order_id) ?? [];
-    list.push({
-      id: item.id,
-      menu_item_id: item.menu_item_id,
-      item_name_snapshot: item.item_name_snapshot,
-      unit_price_snapshot: Number(item.unit_price_snapshot),
-      quantity: item.quantity,
-      line_subtotal: Number(item.line_subtotal),
-    });
-    itemsByOrder.set(item.order_id, list);
-  });
+  const itemsByOrder = groupOrderItems(rawItems);
 
   return orders.map((order) => {
     const items = itemsByOrder.get(order.id) ?? [];
@@ -140,7 +159,7 @@ export async function getKitchenOrders(): Promise<OrderRecord[]> {
     supabase
       .from("order_items")
       .select(
-        "id, order_id, menu_item_id, item_name_snapshot, unit_price_snapshot, quantity, line_subtotal",
+        "id, order_id, menu_item_id, item_name_snapshot, unit_price_snapshot, quantity, line_subtotal, serve_timing, item_status",
       )
       .in("order_id", orderIds),
   ]);
@@ -159,19 +178,7 @@ export async function getKitchenOrders(): Promise<OrderRecord[]> {
     (sessions ?? []).map((s) => [s.id, tableMap.get(s.table_id) ?? "?"]),
   );
 
-  const itemsByOrder = new Map<string, OrderItemSnapshot[]>();
-  (rawItems ?? []).forEach((item) => {
-    const list = itemsByOrder.get(item.order_id) ?? [];
-    list.push({
-      id: item.id,
-      menu_item_id: item.menu_item_id,
-      item_name_snapshot: item.item_name_snapshot,
-      unit_price_snapshot: Number(item.unit_price_snapshot),
-      quantity: item.quantity,
-      line_subtotal: Number(item.line_subtotal),
-    });
-    itemsByOrder.set(item.order_id, list);
-  });
+  const itemsByOrder = groupOrderItems(rawItems);
 
   return orders.map((order) => {
     const items = itemsByOrder.get(order.id) ?? [];

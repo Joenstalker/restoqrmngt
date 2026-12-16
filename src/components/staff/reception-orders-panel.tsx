@@ -4,11 +4,12 @@ import { BellRing, Check, Clock3 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import Swal from "sweetalert2";
+import { hasPermission, type UserProfile } from "@/lib/auth/roles";
 import {
-  hasPermission,
-  type AppPermission,
-  type UserProfile,
-} from "@/lib/auth/roles";
+  nextOrderStage,
+  orderStatusBadgeStyles,
+  orderStatusLabels,
+} from "@/lib/orders/transitions";
 import type { OrderRecord, OrderStatus } from "@/lib/orders/types";
 import { createClient } from "@/lib/supabase/browser";
 
@@ -18,48 +19,6 @@ const pesoFormatter = new Intl.NumberFormat("en-PH", {
   minimumFractionDigits: 2,
 });
 
-const nextStageAction: Partial<
-  Record<
-    OrderStatus,
-    { next: OrderStatus; label: string; permission: AppPermission }
-  >
-> = {
-  pending: {
-    next: "accepted",
-    label: "Confirm & send to kitchen",
-    permission: "order_confirm",
-  },
-  accepted: {
-    next: "preparing",
-    label: "Start preparing",
-    permission: "order_prepare",
-  },
-  preparing: {
-    next: "ready",
-    label: "Mark ready to serve",
-    permission: "order_ready",
-  },
-  ready: {
-    next: "served",
-    label: "Mark served",
-    permission: "order_serve",
-  },
-  served: {
-    next: "completed",
-    label: "Complete & release table",
-    permission: "order_complete",
-  },
-};
-
-const statusLabels: Record<OrderStatus, string> = {
-  pending: "Awaiting reception",
-  accepted: "Sent to kitchen",
-  preparing: "Preparing",
-  ready: "Ready to serve",
-  served: "Served",
-  completed: "Completed",
-};
-
 export function ReceptionOrdersPanel({
   orders,
   profile,
@@ -68,7 +27,7 @@ export function ReceptionOrdersPanel({
   profile: UserProfile;
 }) {
   const router = useRouter();
-  const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [updatingKey, setUpdatingKey] = useState<string | null>(null);
 
   useEffect(() => {
     const supabase = createClient();
@@ -85,6 +44,17 @@ export function ReceptionOrdersPanel({
           router.refresh();
         },
       )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "order_items",
+        },
+        () => {
+          router.refresh();
+        },
+      )
       .subscribe();
 
     return () => {
@@ -93,18 +63,39 @@ export function ReceptionOrdersPanel({
   }, [router]);
 
   async function advanceOrder(orderId: string, nextStatus: OrderStatus) {
-    setUpdatingId(orderId);
+    setUpdatingKey(orderId);
     const supabase = createClient();
     const { error } = await supabase.rpc("update_order_status", {
       p_order_id: orderId,
       p_next_status: nextStatus,
     });
-    setUpdatingId(null);
+    setUpdatingKey(null);
 
     if (error) {
       await Swal.fire({
         icon: "error",
         title: "Unable to update order",
+        text: error.message || "Check your permissions and try again.",
+      });
+      return;
+    }
+
+    router.refresh();
+  }
+
+  async function advanceItem(itemId: string, nextStatus: OrderStatus) {
+    setUpdatingKey(itemId);
+    const supabase = createClient();
+    const { error } = await supabase.rpc("update_order_item_status", {
+      p_order_item_id: itemId,
+      p_next_status: nextStatus,
+    });
+    setUpdatingKey(null);
+
+    if (error) {
+      await Swal.fire({
+        icon: "error",
+        title: "Unable to update dish",
         text: error.message || "Check your permissions and try again.",
       });
       return;
@@ -125,7 +116,7 @@ export function ReceptionOrdersPanel({
               Active table orders ({orders.length})
             </h2>
             <p className="text-xs text-muted-foreground">
-              Confirm incoming orders and complete served orders based on your assigned RBAC permissions.
+              Confirm incoming orders, serve ready dishes individually, and complete served tables.
             </p>
           </div>
         </div>
@@ -134,9 +125,9 @@ export function ReceptionOrdersPanel({
       {orders.length > 0 ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {orders.map((order) => {
-            const action = nextStageAction[order.status];
-            const canAdvance = action
-              ? hasPermission(profile, action.permission)
+            const orderAction = nextOrderStage[order.status];
+            const canAdvanceOrder = orderAction
+              ? hasPermission(profile, orderAction.permission)
               : false;
 
             return (
@@ -151,8 +142,10 @@ export function ReceptionOrdersPanel({
                         ? order.table_number
                         : `Table ${order.table_number}`}
                     </p>
-                    <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-[#263d32]">
-                      {statusLabels[order.status]}
+                    <span
+                      className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${orderStatusBadgeStyles[order.status]}`}
+                    >
+                      {orderStatusLabels[order.status]}
                     </span>
                   </div>
 
@@ -165,19 +158,55 @@ export function ReceptionOrdersPanel({
                   </p>
 
                   <ul className="mt-3 divide-y divide-border/60 text-sm">
-                    {order.items.map((item) => (
-                      <li
-                        key={item.id}
-                        className="flex items-center justify-between gap-2 py-1.5"
-                      >
-                        <span>
-                          <strong>{item.quantity}×</strong> {item.item_name_snapshot}
-                        </span>
-                        <span className="text-xs font-medium text-muted-foreground">
-                          {pesoFormatter.format(item.line_subtotal)}
-                        </span>
-                      </li>
-                    ))}
+                    {order.items.map((item) => {
+                      const itemAction = nextOrderStage[item.item_status];
+                      const canAdvanceItem = itemAction
+                        ? hasPermission(profile, itemAction.permission)
+                        : false;
+
+                      return (
+                        <li key={item.id} className="space-y-1 py-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="min-w-0 truncate">
+                              <strong>{item.quantity}×</strong>{" "}
+                              {item.item_name_snapshot}
+                            </span>
+                            <span className="shrink-0 text-xs font-medium text-muted-foreground">
+                              {pesoFormatter.format(item.line_subtotal)}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-1.5">
+                              <span
+                                className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${orderStatusBadgeStyles[item.item_status]}`}
+                              >
+                                {orderStatusLabels[item.item_status]}
+                              </span>
+                              {item.serve_timing === "later" ? (
+                                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-900">
+                                  Serve later
+                                </span>
+                              ) : null}
+                            </div>
+
+                            {itemAction && canAdvanceItem ? (
+                              <button
+                                type="button"
+                                disabled={updatingKey === item.id}
+                                onClick={() =>
+                                  advanceItem(item.id, itemAction.next)
+                                }
+                                className="rounded-lg border border-border bg-white px-2.5 py-1 text-[11px] font-semibold text-[#263d32] hover:bg-secondary disabled:opacity-60"
+                              >
+                                {updatingKey === item.id
+                                  ? "..."
+                                  : itemAction.itemLabel}
+                              </button>
+                            ) : null}
+                          </div>
+                        </li>
+                      );
+                    })}
                   </ul>
 
                   {order.notes ? (
@@ -192,15 +221,17 @@ export function ReceptionOrdersPanel({
                     <span>Total</span>
                     <span>{pesoFormatter.format(order.total)}</span>
                   </div>
-                  {action && canAdvance ? (
+                  {orderAction && canAdvanceOrder ? (
                     <button
                       type="button"
-                      disabled={updatingId === order.id}
-                      onClick={() => advanceOrder(order.id, action.next)}
+                      disabled={updatingKey === order.id}
+                      onClick={() => advanceOrder(order.id, orderAction.next)}
                       className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#263d32] px-4 text-sm font-semibold text-white transition hover:bg-[#385746] disabled:opacity-60"
                     >
                       <Check aria-hidden="true" size={16} />
-                      {updatingId === order.id ? "Updating..." : action.label}
+                      {updatingKey === order.id
+                        ? "Updating..."
+                        : orderAction.orderLabel}
                     </button>
                   ) : (
                     <p className="rounded-lg bg-white px-3 py-2 text-center text-xs text-muted-foreground">

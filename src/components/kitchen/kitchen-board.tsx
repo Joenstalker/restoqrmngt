@@ -4,55 +4,14 @@ import { ChefHat, Clock3 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import Swal from "sweetalert2";
+import { hasPermission, type UserProfile } from "@/lib/auth/roles";
 import {
-  hasPermission,
-  type AppPermission,
-  type UserProfile,
-} from "@/lib/auth/roles";
+  nextOrderStage,
+  orderStatusBadgeStyles,
+  orderStatusLabels,
+} from "@/lib/orders/transitions";
 import type { OrderRecord, OrderStatus } from "@/lib/orders/types";
 import { createClient } from "@/lib/supabase/browser";
-
-const nextTransition: Partial<
-  Record<
-    OrderStatus,
-    { next: OrderStatus; label: string; permission: AppPermission }
-  >
-> = {
-  pending: {
-    next: "accepted",
-    label: "Confirm & send to kitchen",
-    permission: "order_confirm",
-  },
-  accepted: {
-    next: "preparing",
-    label: "Start preparing",
-    permission: "order_prepare",
-  },
-  preparing: {
-    next: "ready",
-    label: "Mark ready to serve",
-    permission: "order_ready",
-  },
-  ready: {
-    next: "served",
-    label: "Mark served",
-    permission: "order_serve",
-  },
-  served: {
-    next: "completed",
-    label: "Complete & release table",
-    permission: "order_complete",
-  },
-};
-
-const statusColors: Record<OrderStatus, string> = {
-  pending: "bg-amber-100 text-amber-900 border-amber-300",
-  accepted: "bg-sky-100 text-sky-900 border-sky-300",
-  preparing: "bg-indigo-100 text-indigo-900 border-indigo-300",
-  ready: "bg-emerald-100 text-emerald-900 border-emerald-300",
-  served: "bg-teal-100 text-teal-900 border-teal-300",
-  completed: "bg-secondary text-muted-foreground border-border",
-};
 
 const filterTabs: { key: "active" | OrderStatus; label: string }[] = [
   { key: "active", label: "Kitchen queue" },
@@ -88,7 +47,7 @@ export function KitchenBoard({
 }) {
   const router = useRouter();
   const [filter, setFilter] = useState<"active" | OrderStatus>("active");
-  const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [updatingKey, setUpdatingKey] = useState<string | null>(null);
   const canConfirmPending = hasPermission(profile, "order_confirm");
 
   const visibleTabs = useMemo(() => {
@@ -117,6 +76,17 @@ export function KitchenBoard({
           router.refresh();
         },
       )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "order_items",
+        },
+        () => {
+          router.refresh();
+        },
+      )
       .subscribe();
 
     return () => {
@@ -134,19 +104,40 @@ export function KitchenBoard({
   }, [orders, filter]);
 
   async function advanceOrder(orderId: string, nextStatus: OrderStatus) {
-    setUpdatingId(orderId);
+    setUpdatingKey(orderId);
     const supabase = createClient();
     const { error } = await supabase.rpc("update_order_status", {
       p_order_id: orderId,
       p_next_status: nextStatus,
     });
-    setUpdatingId(null);
+    setUpdatingKey(null);
 
     if (error) {
       await Swal.fire({
         icon: "error",
         title: "Unable to update order",
-        text: error.message || "Check your kitchen permissions and try again.",
+        text: error.message || "Check your permissions and try again.",
+      });
+      return;
+    }
+
+    router.refresh();
+  }
+
+  async function advanceItem(itemId: string, nextStatus: OrderStatus) {
+    setUpdatingKey(itemId);
+    const supabase = createClient();
+    const { error } = await supabase.rpc("update_order_item_status", {
+      p_order_item_id: itemId,
+      p_next_status: nextStatus,
+    });
+    setUpdatingKey(null);
+
+    if (error) {
+      await Swal.fire({
+        icon: "error",
+        title: "Unable to update dish",
+        text: error.message || "Check your permissions and try again.",
       });
       return;
     }
@@ -189,9 +180,9 @@ export function KitchenBoard({
       {visibleOrders.length > 0 ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {visibleOrders.map((order) => {
-            const action = nextTransition[order.status];
-            const canAdvance = action
-              ? hasPermission(profile, action.permission)
+            const orderAction = nextOrderStage[order.status];
+            const canAdvanceOrder = orderAction
+              ? hasPermission(profile, orderAction.permission)
               : false;
 
             return (
@@ -213,21 +204,64 @@ export function KitchenBoard({
                       </p>
                     </div>
                     <span
-                      className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold capitalize ${statusColors[order.status]}`}
+                      className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${orderStatusBadgeStyles[order.status]}`}
                     >
-                      {order.status}
+                      {orderStatusLabels[order.status]}
                     </span>
                   </div>
 
                   <ul className="mt-4 divide-y divide-border text-sm">
-                    {order.items.map((item) => (
-                      <li key={item.id} className="flex items-center gap-2 py-2">
-                        <span className="grid size-6 shrink-0 place-items-center rounded-md bg-secondary text-xs font-bold text-primary">
-                          {item.quantity}
-                        </span>
-                        <span className="font-medium">{item.item_name_snapshot}</span>
-                      </li>
-                    ))}
+                    {order.items.map((item) => {
+                      const itemAction = nextOrderStage[item.item_status];
+                      const canAdvanceItem = itemAction
+                        ? hasPermission(profile, itemAction.permission)
+                        : false;
+
+                      return (
+                        <li key={item.id} className="space-y-1.5 py-2.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex min-w-0 items-center gap-2">
+                              <span className="grid size-6 shrink-0 place-items-center rounded-md bg-secondary text-xs font-bold text-primary">
+                                {item.quantity}
+                              </span>
+                              <span className="truncate font-medium">
+                                {item.item_name_snapshot}
+                              </span>
+                            </div>
+                            <span
+                              className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${orderStatusBadgeStyles[item.item_status]}`}
+                            >
+                              {orderStatusLabels[item.item_status]}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center justify-between gap-2 pl-8">
+                            {item.serve_timing === "later" ? (
+                              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-900">
+                                Serve later
+                              </span>
+                            ) : (
+                              <span />
+                            )}
+
+                            {itemAction && canAdvanceItem ? (
+                              <button
+                                type="button"
+                                disabled={updatingKey === item.id}
+                                onClick={() =>
+                                  advanceItem(item.id, itemAction.next)
+                                }
+                                className="rounded-lg border border-border bg-secondary/60 px-2.5 py-1 text-[11px] font-semibold text-primary hover:bg-secondary disabled:opacity-60"
+                              >
+                                {updatingKey === item.id
+                                  ? "..."
+                                  : itemAction.itemLabel}
+                              </button>
+                            ) : null}
+                          </div>
+                        </li>
+                      );
+                    })}
                   </ul>
 
                   {order.notes ? (
@@ -237,16 +271,18 @@ export function KitchenBoard({
                   ) : null}
                 </div>
 
-                {action && canAdvance ? (
+                {orderAction && canAdvanceOrder ? (
                   <button
                     type="button"
-                    disabled={updatingId === order.id}
-                    onClick={() => advanceOrder(order.id, action.next)}
+                    disabled={updatingKey === order.id}
+                    onClick={() => advanceOrder(order.id, orderAction.next)}
                     className="mt-5 h-10 w-full rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
                   >
-                    {updatingId === order.id ? "Updating..." : action.label}
+                    {updatingKey === order.id
+                      ? "Updating..."
+                      : orderAction.orderLabel}
                   </button>
-                ) : action ? (
+                ) : orderAction ? (
                   <p className="mt-5 rounded-xl bg-secondary/60 px-3 py-2 text-center text-xs text-muted-foreground">
                     Waiting on assigned staff stage
                   </p>

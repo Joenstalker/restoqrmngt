@@ -14,6 +14,8 @@ export type ActiveGuestSession = {
   tableNumber: string;
 };
 
+export type ServeTiming = "now" | "later";
+
 export type OrderItemSnapshot = {
   id: string;
   menu_item_id: string;
@@ -21,6 +23,8 @@ export type OrderItemSnapshot = {
   unit_price_snapshot: number;
   quantity: number;
   line_subtotal: number;
+  serve_timing: ServeTiming;
+  item_status: OrderStatus;
 };
 
 export type OrderRecord = {
