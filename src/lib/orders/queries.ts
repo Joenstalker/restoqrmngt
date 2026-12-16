@@ -99,7 +99,9 @@ export async function getSessionOrders(
 
   const { data: orders, error: ordersError } = await supabase
     .from("orders")
-    .select("id, dining_session_id, status, notes, created_at, updated_at")
+    .select(
+      "id, order_ref, dining_session_id, status, notes, created_at, updated_at",
+    )
     .eq("dining_session_id", sessionId)
     .order("created_at", { ascending: false });
 
@@ -122,6 +124,9 @@ export async function getSessionOrders(
     const total = items.reduce((sum, item) => sum + item.line_subtotal, 0);
     return {
       id: order.id,
+      order_ref:
+        order.order_ref ??
+        `ORD-${order.id.replace(/-/g, "").slice(0, 6).toUpperCase()}`,
       dining_session_id: order.dining_session_id,
       table_number: tableNumber,
       status: order.status as OrderStatus,
@@ -140,7 +145,9 @@ export async function getKitchenOrders(): Promise<OrderRecord[]> {
 
   const { data: orders, error: ordersError } = await supabase
     .from("orders")
-    .select("id, dining_session_id, status, notes, created_at, updated_at")
+    .select(
+      "id, order_ref, dining_session_id, status, notes, created_at, updated_at",
+    )
     .order("created_at", { ascending: true })
     .limit(100);
 
@@ -185,6 +192,9 @@ export async function getKitchenOrders(): Promise<OrderRecord[]> {
     const total = items.reduce((sum, item) => sum + item.line_subtotal, 0);
     return {
       id: order.id,
+      order_ref:
+        order.order_ref ??
+        `ORD-${order.id.replace(/-/g, "").slice(0, 6).toUpperCase()}`,
       dining_session_id: order.dining_session_id,
       table_number: sessionTableMap.get(order.dining_session_id) ?? "?",
       status: order.status as OrderStatus,

@@ -227,11 +227,16 @@ export function ReceptionOrdersPanel({
               >
                 <div>
                   <div className="flex items-center justify-between gap-2">
-                    <p className="text-base font-bold text-[#263d32]">
-                      {/^table\s+/i.test(order.table_number)
-                        ? order.table_number
-                        : `Table ${order.table_number}`}
-                    </p>
+                    <div>
+                      <p className="text-base font-bold text-[#263d32]">
+                        {/^table\s+/i.test(order.table_number)
+                          ? order.table_number
+                          : `Table ${order.table_number}`}
+                      </p>
+                      <p className="font-mono text-[11px] font-semibold text-muted-foreground">
+                        {order.order_ref}
+                      </p>
+                    </div>
                     <span
                       className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${orderStatusBadgeStyles[order.status]}`}
                     >

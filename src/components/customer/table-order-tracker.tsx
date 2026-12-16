@@ -10,7 +10,8 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import Swal from "sweetalert2";
 import type { RestaurantSettings } from "@/lib/menu/types";
 import {
   orderStatusBadgeStyles,
@@ -37,6 +38,7 @@ export function TableOrderTracker({
   settings: RestaurantSettings;
 }) {
   const router = useRouter();
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
 
   useEffect(() => {
     const supabase = createClient();
@@ -81,6 +83,38 @@ export function TableOrderTracker({
         : settings.service_charge_value;
   const grandTotal = subtotal + serviceCharge;
 
+  async function cancelPendingOrder(order: OrderRecord) {
+    const confirmation = await Swal.fire({
+      icon: "warning",
+      title: `Cancel ${order.order_ref}?`,
+      text: "This order has not been confirmed by reception yet.",
+      showCancelButton: true,
+      confirmButtonText: "Yes, cancel order",
+      cancelButtonText: "Keep order",
+    });
+    if (!confirmation.isConfirmed) {
+      return;
+    }
+
+    setCancellingId(order.id);
+    const supabase = createClient();
+    const { error } = await supabase.rpc("cancel_guest_order", {
+      p_order_id: order.id,
+    });
+    setCancellingId(null);
+
+    if (error) {
+      await Swal.fire({
+        icon: "error",
+        title: "Unable to cancel order",
+        text: error.message,
+      });
+      return;
+    }
+
+    router.refresh();
+  }
+
   return (
     <div className="space-y-6">
       <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-white p-5">
@@ -115,9 +149,12 @@ export function TableOrderTracker({
                   className="rounded-2xl border border-border bg-white p-5"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                      <Clock3 aria-hidden="true" size={14} />
-                      <span>
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                      <span className="rounded-md bg-secondary px-2 py-0.5 font-mono font-semibold text-[#263d32]">
+                        {order.order_ref}
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <Clock3 aria-hidden="true" size={14} />
                         Placed{" "}
                         {new Date(order.created_at).toLocaleTimeString([], {
                           hour: "2-digit",
@@ -125,11 +162,23 @@ export function TableOrderTracker({
                         })}
                       </span>
                     </div>
-                    <span
-                      className={`rounded-full border px-3 py-1 text-xs font-semibold ${orderStatusBadgeStyles[order.status]}`}
-                    >
-                      {orderStatusLabels[order.status]}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`rounded-full border px-3 py-1 text-xs font-semibold ${orderStatusBadgeStyles[order.status]}`}
+                      >
+                        {orderStatusLabels[order.status]}
+                      </span>
+                      {order.status === "pending" ? (
+                        <button
+                          type="button"
+                          disabled={cancellingId === order.id}
+                          onClick={() => cancelPendingOrder(order)}
+                          className="rounded-full border border-destructive/30 px-2.5 py-1 text-[11px] font-semibold text-destructive hover:bg-destructive/5 disabled:opacity-60"
+                        >
+                          {cancellingId === order.id ? "Cancelling..." : "Cancel"}
+                        </button>
+                      ) : null}
+                    </div>
                   </div>
 
                   <div className="mt-4 grid grid-cols-6 gap-1.5" aria-label="Order progress">

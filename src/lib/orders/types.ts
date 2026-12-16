@@ -29,6 +29,7 @@ export type OrderItemSnapshot = {
 
 export type OrderRecord = {
   id: string;
+  order_ref: string;
   dining_session_id: string;
   table_number: string;
   status: OrderStatus;

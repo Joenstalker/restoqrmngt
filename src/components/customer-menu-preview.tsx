@@ -60,6 +60,7 @@ export default function CustomerMenuPreview({
   const [cart, setCart] = useState<Record<string, number>>({});
   const [serveLater, setServeLater] = useState<Record<string, boolean>>({});
   const [orderNotes, setOrderNotes] = useState("");
+  const [reviewOpen, setReviewOpen] = useState(false);
   const [submittingOrder, setSubmittingOrder] = useState(false);
   const submissionIdRef = useRef<string | null>(null);
   const [cartExpanded, setCartExpanded] = useState(false);
@@ -138,6 +139,22 @@ export default function CustomerMenuPreview({
     });
   }
 
+  function openOrderReview() {
+    if (!activeSession || cartItems.length === 0) {
+      return;
+    }
+    setReviewOpen(true);
+  }
+
+  function cancelCartOrder() {
+    submissionIdRef.current = null;
+    setCart({});
+    setServeLater({});
+    setOrderNotes("");
+    setReviewOpen(false);
+    setCartExpanded(false);
+  }
+
   async function placeOrder() {
     if (!activeSession || cartItems.length === 0 || submittingOrder) {
       return;
@@ -149,7 +166,7 @@ export default function CustomerMenuPreview({
 
     setSubmittingOrder(true);
     const supabase = createClient();
-    const { error } = await supabase.rpc("create_guest_order", {
+    const { data: orderId, error } = await supabase.rpc("create_guest_order", {
       p_session_id: activeSession.sessionId,
       p_client_submission_id: submissionIdRef.current,
       p_items: cartItems.map((item) => ({
@@ -159,9 +176,9 @@ export default function CustomerMenuPreview({
       })),
       p_notes: orderNotes.trim() || null,
     });
-    setSubmittingOrder(false);
 
     if (error) {
+      setSubmittingOrder(false);
       await Swal.fire({
         icon: "error",
         title: "Unable to place order",
@@ -170,18 +187,29 @@ export default function CustomerMenuPreview({
       return;
     }
 
+    let orderRef = "";
+    if (orderId) {
+      const { data: created } = await supabase
+        .from("orders")
+        .select("order_ref")
+        .eq("id", orderId)
+        .maybeSingle();
+      orderRef = created?.order_ref ?? "";
+    }
+
+    setSubmittingOrder(false);
     submissionIdRef.current = null;
     setCart({});
     setServeLater({});
     setOrderNotes("");
+    setReviewOpen(false);
     setCartExpanded(false);
 
     await Swal.fire({
       icon: "success",
-      title: `Order sent for Table ${activeSession.tableNumber}`,
-      text: "The kitchen has received your order.",
-      timer: 1600,
-      showConfirmButton: false,
+      title: orderRef ? `Order sent · ${orderRef}` : "Order sent to reception",
+      text: `Your order for Table ${activeSession.tableNumber} is awaiting reception confirmation.`,
+      confirmButtonText: "Track order & receipt",
     });
     router.push("/table");
     router.refresh();
@@ -669,13 +697,11 @@ export default function CustomerMenuPreview({
                     <Button
                       type="button"
                       disabled={submittingOrder}
-                      onClick={placeOrder}
+                      onClick={openOrderReview}
                       className="h-12 w-full rounded-full bg-[#263d32] text-sm font-semibold text-white hover:bg-[#385746]"
                     >
                       <Send aria-hidden="true" size={16} />
-                      {submittingOrder
-                        ? "Sending to kitchen..."
-                        : `Place Order · Table ${activeSession.tableNumber}`}
+                      Place Order · Table {activeSession.tableNumber}
                     </Button>
                   </div>
                 ) : (
@@ -715,11 +741,11 @@ export default function CustomerMenuPreview({
                 <Button
                   type="button"
                   disabled={submittingOrder}
-                  onClick={placeOrder}
+                  onClick={openOrderReview}
                   className="h-11 rounded-full bg-[#b46b33] px-5 text-white hover:bg-[#9c5b2a]"
                 >
                   <Send aria-hidden="true" size={15} />
-                  {submittingOrder ? "Sending..." : "Place Order"}
+                  Place Order
                 </Button>
               ) : null}
               <Button
@@ -736,6 +762,107 @@ export default function CustomerMenuPreview({
           </div>
         </div>
       )}
+      {reviewOpen && activeSession ? (
+        <div
+          className="fixed inset-0 z-50 grid place-items-center bg-black/45 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Review your order"
+        >
+          <div className="flex max-h-[88vh] w-full max-w-lg flex-col overflow-hidden rounded-3xl border border-border bg-white shadow-2xl">
+            <div className="flex items-start justify-between gap-4 border-b border-border px-6 py-4">
+              <div>
+                <p className="text-xs font-semibold tracking-widest text-[#b46b33] uppercase">
+                  Review your order
+                </p>
+                <h3 className="mt-0.5 text-lg font-semibold text-[#263d32]">
+                  {/^table\s+/i.test(activeSession.tableNumber)
+                    ? activeSession.tableNumber
+                    : `Table ${activeSession.tableNumber}`}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReviewOpen(false)}
+                aria-label="Close review"
+                className="grid size-8 place-items-center rounded-full hover:bg-secondary"
+              >
+                <X aria-hidden="true" size={18} />
+              </button>
+            </div>
+
+            <div className="flex-1 space-y-4 overflow-y-auto px-6 py-4">
+              <ul className="divide-y divide-border text-sm">
+                {cartItems.map((item) => (
+                  <li
+                    key={item.id}
+                    className="flex items-center justify-between gap-3 py-3"
+                  >
+                    <div>
+                      <p className="font-medium text-[#263d32]">
+                        <strong>{cart[item.id]}×</strong> {item.name}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {serveLater[item.id] ? "Serve later (Dessert)" : "Serve now"}
+                      </p>
+                    </div>
+                    <span className="font-semibold text-[#263d32]">
+                      {pesoFormatter.format(item.price * (cart[item.id] ?? 0))}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+
+              <label className="block space-y-1.5 text-sm font-medium text-[#263d32]">
+                <span>Order notes (optional)</span>
+                <input
+                  type="text"
+                  maxLength={300}
+                  value={orderNotes}
+                  onChange={(event) => setOrderNotes(event.target.value)}
+                  placeholder="Allergies, spice level, extra utensils..."
+                  className="h-10 w-full rounded-xl border border-input bg-white px-3 text-sm font-normal outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                />
+              </label>
+
+              <div className="flex items-center justify-between rounded-2xl bg-[#f5f4ee] px-4 py-3 font-semibold text-[#263d32]">
+                <span>Order subtotal</span>
+                <span className="text-lg">{pesoFormatter.format(cartTotal)}</span>
+              </div>
+            </div>
+
+            <div className="space-y-2.5 border-t border-border px-6 py-4">
+              <Button
+                type="button"
+                disabled={submittingOrder}
+                onClick={placeOrder}
+                className="h-11 w-full rounded-full bg-[#263d32] text-sm font-semibold text-white hover:bg-[#385746]"
+              >
+                <Send aria-hidden="true" size={15} />
+                {submittingOrder ? "Sending order..." : "Continue & Send Order"}
+              </Button>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  disabled={submittingOrder}
+                  onClick={() => setReviewOpen(false)}
+                  className="h-10 rounded-full border border-border text-xs font-semibold text-[#263d32] hover:bg-secondary"
+                >
+                  Add more food
+                </button>
+                <button
+                  type="button"
+                  disabled={submittingOrder}
+                  onClick={cancelCartOrder}
+                  className="h-10 rounded-full border border-destructive/30 text-xs font-semibold text-destructive hover:bg-destructive/5"
+                >
+                  Cancel order
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </main>
   );
 }
