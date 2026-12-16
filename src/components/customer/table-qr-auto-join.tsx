@@ -36,15 +36,25 @@ export function TableQrAutoJoin({
       } = await supabase.auth.getSession();
 
       if (session && !session.user.is_anonymous) {
-        await Swal.fire({
+        const result = await Swal.fire({
           icon: "info",
           title: "Staff account active",
-          text: "Sign out of your staff account to test customer QR ordering.",
+          text: "You are currently signed in as staff on this browser. Switch to a guest session to test table ordering?",
+          showCancelButton: true,
+          confirmButtonText: "Switch to guest",
+          cancelButtonText: "Keep staff session",
         });
-        return;
+        if (!result.isConfirmed || !active) {
+          return;
+        }
+        await supabase.auth.signOut();
       }
 
-      if (!session) {
+      const {
+        data: { session: currentSession },
+      } = await supabase.auth.getSession();
+
+      if (!currentSession) {
         const { error: anonError } = await supabase.auth.signInAnonymously();
         if (anonError) {
           await Swal.fire({

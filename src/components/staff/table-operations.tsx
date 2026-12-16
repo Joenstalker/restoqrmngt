@@ -5,10 +5,7 @@ import { useState, useTransition } from "react";
 import { Check, Copy, ExternalLink, Printer, RotateCcw } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import Swal from "sweetalert2";
-import {
-  assignTableAction,
-  createRestaurantTableAction,
-} from "@/app/staff/actions";
+import { createRestaurantTableAction } from "@/app/staff/actions";
 import { createClient } from "@/lib/supabase/browser";
 
 type TableRecord = {
@@ -17,6 +14,12 @@ type TableRecord = {
   public_code: string;
   status: "available" | "occupied" | "cleaning";
 };
+
+function formatTableLabel(tableNumber: string): string {
+  return /^table\s+/i.test(tableNumber.trim())
+    ? tableNumber.trim()
+    : `Table ${tableNumber.trim()}`;
+}
 
 export function TableOperations({
   tables,
@@ -33,9 +36,7 @@ export function TableOperations({
     String(initialExpiryMinutes),
   );
   const [savingExpiry, setSavingExpiry] = useState(false);
-  const [joinUrl, setJoinUrl] = useState<string | null>(null);
-  const [assignedTable, setAssignedTable] = useState<string | null>(null);
-  const [tableQr, setTableQr] = useState<{ url: string; number: string } | null>(
+  const [tableQr, setTableQr] = useState<{ url: string; label: string } | null>(
     null,
   );
   const [copiedLink, setCopiedLink] = useState(false);
@@ -57,28 +58,9 @@ export function TableOperations({
       await Swal.fire({
         icon: "success",
         title: "Table created",
-        text: "The table is now available for staff assignment.",
+        text: "Print its QR code so guests can scan and start ordering.",
       });
       window.location.reload();
-    });
-  }
-
-  function assignTable(table: TableRecord) {
-    startTransition(async () => {
-      const result = await assignTableAction(table.id);
-      if (result.error || !result.joinToken) {
-        await Swal.fire({
-          icon: "error",
-          title: "Unable to assign table",
-          text: result.error ?? "The session could not be started.",
-        });
-        return;
-      }
-
-      setAssignedTable(result.tableNumber);
-      setJoinUrl(
-        `${window.location.origin}/table/join#${result.joinToken}`,
-      );
     });
   }
 
@@ -220,48 +202,22 @@ export function TableOperations({
         </form>
       </div>
 
-      {joinUrl ? (
-        <div className="flex flex-col items-center gap-4 rounded-xl border border-primary/20 bg-white p-6 text-center sm:flex-row sm:text-left">
-          <QRCodeSVG value={joinUrl} size={160} level="M" />
-          <div>
-            <h2 className="text-lg font-semibold">
-              Session QR for table {assignedTable}
-            </h2>
-            <p className="mt-1 max-w-lg text-sm leading-6 text-muted-foreground">
-              Share this staff-generated code with the guests at the table. It
-              authorizes devices to join this active dining session.
-            </p>
-            <button
-              className="mt-3 text-sm font-medium text-primary underline-offset-4 hover:underline"
-              onClick={() => {
-                setJoinUrl(null);
-                setAssignedTable(null);
-              }}
-              type="button"
-            >
-              Hide session QR
-            </button>
-          </div>
-        </div>
-      ) : null}
-
       {tableQr ? (
         <div className="flex flex-col items-center gap-6 rounded-2xl border border-border bg-white p-6 text-center sm:flex-row sm:text-left print:border-2 print:border-black">
           <div className="rounded-2xl border border-border bg-white p-4">
             <QRCodeSVG value={tableQr.url} size={180} level="M" />
             <p className="mt-2 text-center text-xs font-bold tracking-wider uppercase">
-              {restaurantName} · Table {tableQr.number}
+              {restaurantName} · {tableQr.label}
             </p>
           </div>
           <div>
             <h2 className="text-lg font-semibold">
-              Printable QR for Table {tableQr.number}
+              Printable QR for {tableQr.label}
             </h2>
             <p className="mt-1 max-w-lg text-sm leading-6 text-muted-foreground">
-              Print and place this QR on Table {tableQr.number}. When seated
-              guests scan it, they are automatically taken to the menu for Table{" "}
-              {tableQr.number} (expires after {expiryMinutes} minutes if no order
-              is placed).
+              Print and place this QR on {tableQr.label}. When seated guests
+              scan it, their session starts automatically (expires after{" "}
+              {expiryMinutes} minutes if no order is placed).
             </p>
             <div className="mt-3 rounded-lg border border-border bg-secondary/50 px-3 py-2 font-mono text-xs break-all text-muted-foreground print:hidden">
               {tableQr.url}
@@ -330,7 +286,7 @@ export function TableOperations({
               key={table.id}
             >
               <div>
-                <p className="font-medium">Table {table.table_number}</p>
+                <p className="font-medium">{formatTableLabel(table.table_number)}</p>
                 <p className="mt-1 text-xs text-muted-foreground">
                   Public QR code: {table.public_code}
                 </p>
@@ -343,7 +299,7 @@ export function TableOperations({
                   className="rounded-lg border border-border px-3 py-2 text-sm font-medium hover:bg-secondary"
                   onClick={() =>
                     setTableQr({
-                      number: table.table_number,
+                      label: formatTableLabel(table.table_number),
                       url: `${window.location.origin}/menu?table=${table.public_code}`,
                     })
                   }
@@ -351,16 +307,7 @@ export function TableOperations({
                 >
                   QR
                 </button>
-                {table.status === "available" ? (
-                  <button
-                    className="rounded-lg border border-border px-3 py-2 text-sm font-medium hover:bg-secondary disabled:opacity-60"
-                    disabled={isPending}
-                    onClick={() => assignTable(table)}
-                    type="button"
-                  >
-                    Assign
-                  </button>
-                ) : (
+                {table.status !== "available" ? (
                   <button
                     className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-sm font-medium hover:bg-secondary"
                     onClick={() => releaseTable(table)}
@@ -369,7 +316,7 @@ export function TableOperations({
                     <RotateCcw aria-hidden="true" size={14} />
                     Release
                   </button>
-                )}
+                ) : null}
               </div>
             </div>
           ))
