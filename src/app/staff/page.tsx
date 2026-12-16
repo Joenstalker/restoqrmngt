@@ -35,15 +35,25 @@ export default async function StaffPage() {
         .eq("status", "active"),
       getRestaurantSettings(),
       getKitchenOrders(),
-      supabase.from("payments").select("dining_session_id"),
+      supabase
+        .from("payments")
+        .select(
+          "dining_session_id, method, amount_due_snapshot, amount_received, change_given, reference_number, recorded_at",
+        ),
     ]);
 
   const activeOrders = allOrders.filter(
     (order) => order.status !== "completed" && order.status !== "cancelled",
   );
-  const paidSessionIds = (paymentsResult.data ?? []).map(
-    (p) => p.dining_session_id,
-  );
+  const paidPayments = (paymentsResult.data ?? []).map((p) => ({
+    dining_session_id: p.dining_session_id,
+    method: p.method,
+    amount_due_snapshot: Number(p.amount_due_snapshot),
+    amount_received: Number(p.amount_received),
+    change_given: Number(p.change_given),
+    reference_number: p.reference_number,
+    recorded_at: p.recorded_at,
+  }));
 
   if (tablesResult.error) {
     throw new Error("Unable to load restaurant tables.");
@@ -292,7 +302,8 @@ export default async function StaffPage() {
       <ReceptionOrdersPanel
         orders={activeOrders}
         profile={profile}
-        paidSessionIds={paidSessionIds}
+        paidPayments={paidPayments}
+        settings={settings}
       />
 
       <div id="table-operations">

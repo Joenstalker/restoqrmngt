@@ -425,6 +425,7 @@ export function ReportsDashboard({
                 <thead className="border-b border-border/70 bg-secondary/40 text-xs uppercase text-muted-foreground">
                   <tr>
                     <th className="px-4 py-3">Date &amp; time</th>
+                    <th className="px-4 py-3">Ref#</th>
                     <th className="px-4 py-3">Table</th>
                     <th className="px-4 py-3">Method</th>
                     <th className="px-4 py-3">Amount due</th>
@@ -438,6 +439,9 @@ export function ReportsDashboard({
                     <tr key={tx.id} className="hover:bg-white/60">
                       <td className="whitespace-nowrap px-4 py-3 text-xs text-muted-foreground">
                         {new Date(tx.recorded_at).toLocaleString()}
+                      </td>
+                      <td className="px-4 py-3 font-mono text-xs font-semibold text-primary">
+                        {tx.reference_number || "—"}
                       </td>
                       <td className="px-4 py-3 font-medium">
                         {/^table\s+/i.test(tx.table_number)
