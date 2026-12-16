@@ -209,11 +209,61 @@
   }
 }
 
+@keyframes orbit-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes orbit-spin-reverse {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes scan-sweep {
+  0% {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.7;
+  }
+  80% {
+    opacity: 0.7;
+  }
+  100% {
+    transform: translateY(420%);
+    opacity: 0;
+  }
+}
+
+.animate-orbit-slow {
+  animation: orbit-spin 18s linear infinite;
+}
+
+.animate-orbit-reverse {
+  animation: orbit-spin-reverse 12s linear infinite;
+}
+
+.animate-scan-sweep {
+  animation: scan-sweep 3.6s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .dashboard-enter,
   .swal2-popup.swal2-show,
   .swal2-popup.swal2-hide,
-  .animate-pulse {
+  .animate-pulse,
+  .animate-orbit-slow,
+  .animate-orbit-reverse,
+  .animate-scan-sweep {
     animation-duration: 0.01ms !important;
   }
 }

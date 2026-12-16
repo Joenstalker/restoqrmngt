@@ -10,10 +10,10 @@ import {
 } from "lucide-react";
 import { TableOperations } from "@/components/staff/table-operations";
 import { createClient } from "@/lib/supabase/server";
-import { requireStaffRole } from "@/lib/auth/server";
+import { requirePermission } from "@/lib/auth/server";
 
 export default async function StaffPage() {
-  const profile = await requireStaffRole(["admin", "staff"]);
+  const profile = await requirePermission("manage_tables");
   const supabase = await createClient();
   const [tablesResult, sessionsResult, activeSessionsResult] = await Promise.all([
     supabase
