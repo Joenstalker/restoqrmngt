@@ -94,5 +94,11 @@ export function getHomeForProfile(profile: UserProfile): string {
   if (hasPermission(profile, "manage_staff")) {
     return "/admin/staff";
   }
+  if (hasPermission(profile, "manage_menu")) {
+    return "/admin/menu";
+  }
+  if (hasPermission(profile, "manage_settings")) {
+    return "/admin/settings";
+  }
   return "/account";
 }

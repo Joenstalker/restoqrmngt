@@ -5,8 +5,10 @@ import {
   ConciergeBell,
   LayoutDashboard,
   Menu,
+  Settings,
   UserCircle,
   Users,
+  Utensils,
   UtensilsCrossed,
   X,
 } from "lucide-react";
@@ -52,6 +54,18 @@ const navItems: NavItem[] = [
     label: "Kitchen display",
     permission: "view_kitchen",
     icon: ChefHat,
+  },
+  {
+    href: "/admin/menu",
+    label: "Menu management",
+    permission: "manage_menu",
+    icon: Utensils,
+  },
+  {
+    href: "/admin/settings",
+    label: "Settings",
+    permission: "manage_settings",
+    icon: Settings,
   },
   {
     href: "/account",

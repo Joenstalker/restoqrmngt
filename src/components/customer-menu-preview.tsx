@@ -20,16 +20,31 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { demoMenuItems, menuCategories } from "@/lib/demo-menu";
+import type {
+  MenuCategory,
+  MenuItem,
+  PublicTableSummary,
+  RestaurantSettings,
+} from "@/lib/menu/types";
 
 const pesoFormatter = new Intl.NumberFormat("en-PH", {
   style: "currency",
   currency: "PHP",
   minimumFractionDigits: 0,
-  maximumFractionDigits: 0,
+  maximumFractionDigits: 2,
 });
 
-export default function CustomerMenuPreview() {
+export default function CustomerMenuPreview({
+  settings,
+  categories,
+  items,
+  availableTables,
+}: {
+  settings: RestaurantSettings;
+  categories: MenuCategory[];
+  items: MenuItem[];
+  availableTables: PublicTableSummary[];
+}) {
   const [activeCategory, setActiveCategory] = useState("All");
   const [search, setSearch] = useState("");
   const [cart, setCart] = useState<Record<string, number>>({});
@@ -65,21 +80,28 @@ export default function CustomerMenuPreview() {
     };
   }, [loginMenuOpen]);
 
+  const categoryTabs = useMemo(
+    () => ["All", ...categories.map((category) => category.name)],
+    [categories],
+  );
+
   const visibleItems = useMemo(() => {
     const query = search.trim().toLowerCase();
 
-    return demoMenuItems.filter((item) => {
+    return items.filter((item) => {
       const matchesCategory =
-        activeCategory === "All" || item.category === activeCategory;
+        activeCategory === "All" || item.category_name === activeCategory;
       const matchesSearch =
         query.length === 0 ||
-        `${item.name} ${item.description}`.toLowerCase().includes(query);
+        `${item.name} ${item.description ?? ""}`.toLowerCase().includes(query);
 
       return matchesCategory && matchesSearch;
     });
-  }, [activeCategory, search]);
+  }, [items, activeCategory, search]);
 
-  const cartItems = demoMenuItems.filter((item) => (cart[item.id] ?? 0) > 0);
+  const featuredItem = items.find((item) => Boolean(item.image_url)) ?? items[0] ?? null;
+
+  const cartItems = items.filter((item) => (cart[item.id] ?? 0) > 0);
   const cartCount = Object.values(cart).reduce((total, quantity) => total + quantity, 0);
   const cartTotal = cartItems.reduce(
     (total, item) => total + item.price * (cart[item.id] ?? 0),
@@ -103,20 +125,26 @@ export default function CustomerMenuPreview() {
 
   return (
     <main className="min-h-screen overflow-hidden">
-      <div className="border-b border-amber-900/10 bg-[#263d32] px-4 py-2 text-center text-xs font-medium tracking-wide text-white/90">
-        FRONTEND PREVIEW · Menu items and prices shown are sample content
-      </div>
-
       <header className="mx-auto flex w-full max-w-7xl items-center justify-between px-5 py-5 sm:px-8">
-        <a href="#" className="flex items-center gap-3" aria-label="Restaurant home">
-          <span className="grid size-10 place-items-center rounded-full bg-[#263d32] text-white">
-            <UtensilsCrossed aria-hidden="true" size={18} />
+        <Link href="/" className="flex items-center gap-3" aria-label={settings.restaurant_name}>
+          <span className="grid size-10 place-items-center overflow-hidden rounded-full bg-[#263d32] text-white">
+            {settings.logo_url ? (
+              <img
+                src={settings.logo_url}
+                alt={settings.restaurant_name}
+                className="size-full object-cover"
+              />
+            ) : (
+              <UtensilsCrossed aria-hidden="true" size={18} />
+            )}
           </span>
           <span>
-            <span className="block font-semibold tracking-tight">Restaurant</span>
+            <span className="block font-semibold tracking-tight">
+              {settings.restaurant_name}
+            </span>
             <span className="block text-xs text-muted-foreground">Digital menu</span>
           </span>
-        </a>
+        </Link>
 
         <nav className="hidden items-center gap-8 text-sm text-muted-foreground sm:flex">
           <a className="transition-colors hover:text-foreground" href="#menu">
@@ -236,32 +264,30 @@ export default function CustomerMenuPreview() {
         <div>
           <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-[#263d32]/10 bg-white/70 px-3 py-1.5 text-xs font-medium text-[#263d32]">
             <span className="size-2 rounded-full bg-[#d78a42]" />
-            A first look at your digital dining experience
+            {settings.operating_hours}
           </div>
           <h1 className="max-w-2xl text-5xl leading-[1.05] font-semibold tracking-[-0.055em] text-[#263d32] sm:text-6xl lg:text-7xl">
-            Good food,
-            <br />
-            one tap away.
+            {settings.tagline}
           </h1>
           <p className="mt-6 max-w-lg text-base leading-7 text-muted-foreground sm:text-lg">
-            Explore the sample menu below. Staff-confirmed table access and live
-            restaurant details will be connected in a later phase.
+            Browse our live menu below, check available tables, and scan your
+            staff-confirmed table QR code to start ordering.
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
             <span className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2.5">
               <MapPin aria-hidden="true" size={16} className="text-[#b46b33]" />
-              Malaybalay City, Bukidnon
+              {settings.address}
             </span>
             <span className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2.5">
               <Clock3 aria-hidden="true" size={16} className="text-[#b46b33]" />
-              Dine-in ordering
+              {availableTables.length} {availableTables.length === 1 ? "table" : "tables"} available
             </span>
           </div>
           <a
             className="mt-8 inline-flex items-center gap-2 text-sm font-semibold text-[#263d32] transition-colors hover:text-[#b46b33]"
             href="#menu"
           >
-            Browse sample menu
+            Browse menu
             <ArrowDown aria-hidden="true" size={16} />
           </a>
         </div>
@@ -272,30 +298,43 @@ export default function CustomerMenuPreview() {
           <div className="relative overflow-hidden rounded-[2rem] bg-[#e9e5d8] p-5 shadow-[0_24px_70px_-35px_rgba(38,61,50,0.5)] sm:p-7">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold tracking-[0.16em] text-[#526557] uppercase">
-                Made for sharing
+                {featuredItem ? featuredItem.category_name : "Chef's kitchen"}
               </span>
               <span className="rounded-full bg-white/80 px-3 py-1 text-[11px] font-medium text-[#526557]">
-                Preview
+                {featuredItem ? pesoFormatter.format(featuredItem.price) : "Dine-in"}
               </span>
             </div>
             <div className="relative mt-5 grid aspect-[1.1] place-items-center overflow-hidden rounded-[1.5rem] bg-[radial-gradient(ellipse_at_50%_45%,#fff5dc_0%,#d8c28e_48%,#71836a_100%)]">
-              <div className="absolute size-[68%] rounded-full border-[14px] border-[#f9f4e8] bg-[#f7e9c9] shadow-[0_18px_35px_-20px_rgba(24,37,29,0.7)] sm:border-[18px]" />
-              <div className="absolute left-[27%] top-[28%] size-10 rounded-full bg-[#bb6540] shadow-[22px_18px_0_2px_#d18a45,45px_-5px_0_0_#819058,-6px_42px_0_1px_#d18a45,29px_47px_0_0_#b8663f]" />
-              <div className="absolute right-[19%] bottom-[21%] size-8 rounded-full bg-[#718c54] opacity-90" />
-              <span className="absolute bottom-4 rounded-full bg-white/80 px-3 py-1 text-[10px] font-semibold tracking-widest text-[#263d32] uppercase">
-                Sample artwork
-              </span>
+              {featuredItem?.image_url ? (
+                <img
+                  src={featuredItem.image_url}
+                  alt={featuredItem.name}
+                  className="size-full object-cover"
+                />
+              ) : (
+                <UtensilsCrossed
+                  aria-hidden="true"
+                  size={48}
+                  className="text-[#263d32]/70"
+                />
+              )}
             </div>
             <div className="flex items-end justify-between gap-4 pt-5">
               <div>
-                <p className="font-serif text-2xl text-[#263d32]">A seat at the table</p>
+                <p className="font-serif text-2xl text-[#263d32]">
+                  {featuredItem ? featuredItem.name : "A seat at the table"}
+                </p>
                 <p className="mt-1 text-sm text-[#667366]">
-                  Browse, choose, and enjoy.
+                  {featuredItem?.description || "Browse, choose, and enjoy."}
                 </p>
               </div>
-              <span className="grid size-11 shrink-0 place-items-center rounded-full bg-[#263d32] text-white">
+              <a
+                href="#menu"
+                aria-label="Jump to menu"
+                className="grid size-11 shrink-0 place-items-center rounded-full bg-[#263d32] text-white"
+              >
                 <ArrowRight aria-hidden="true" size={18} />
-              </span>
+              </a>
             </div>
           </div>
         </div>
@@ -309,13 +348,22 @@ export default function CustomerMenuPreview() {
           <div>
             <p className="text-sm font-semibold text-[#263d32]">Table availability</p>
             <p className="mt-1 text-sm text-muted-foreground">
-              Available table numbers will appear here when live data is connected.
+              {availableTables.length > 0
+                ? "Currently open tables ready for staff seating:"
+                : "All tables are currently occupied or being cleaned."}
             </p>
           </div>
-          <span className="inline-flex w-fit items-center gap-2 rounded-full bg-white px-3 py-1.5 text-xs font-medium text-[#657468]">
-            <span className="size-2 rounded-full bg-[#d78a42]" />
-            Preview only
-          </span>
+          <div className="flex flex-wrap gap-2">
+            {availableTables.map((table) => (
+              <span
+                key={table.id}
+                className="inline-flex items-center gap-2 rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-[#263d32]"
+              >
+                <span className="size-2 rounded-full bg-emerald-600" />
+                Table {table.table_number}
+              </span>
+            ))}
+          </div>
         </div>
       </section>
 
@@ -329,11 +377,11 @@ export default function CustomerMenuPreview() {
               From the kitchen
             </p>
             <h2 className="mt-2 text-3xl font-semibold tracking-tight text-[#263d32] sm:text-4xl">
-              The sample menu
+              Our menu
             </h2>
             <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">
-              Sample dishes and prices are for preview only and are not the
-              restaurant&apos;s confirmed menu.
+              Freshly prepared dishes and current prices. Ask staff to assign your
+              table to place an order.
             </p>
           </div>
           <label className="relative block w-full md:max-w-xs">
@@ -342,10 +390,10 @@ export default function CustomerMenuPreview() {
               size={17}
               className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-muted-foreground"
             />
-            <span className="sr-only">Search sample menu</span>
+            <span className="sr-only">Search menu</span>
             <input
               className="h-12 w-full rounded-full border border-border bg-white pr-4 pl-11 text-sm outline-none transition focus:border-[#71836a] focus:ring-3 focus:ring-[#71836a]/15"
-              placeholder="Search the sample menu"
+              placeholder="Search dishes"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />
@@ -353,7 +401,7 @@ export default function CustomerMenuPreview() {
         </div>
 
         <div className="mt-8 flex gap-2 overflow-x-auto pb-2" aria-label="Menu categories">
-          {menuCategories.map((category) => {
+          {categoryTabs.map((category) => {
             const isActive = activeCategory === category;
 
             return (
@@ -381,40 +429,45 @@ export default function CustomerMenuPreview() {
                 key={item.id}
                 className="group overflow-hidden rounded-3xl border border-[#263d32]/[0.07] bg-white p-3 shadow-[0_10px_35px_-28px_rgba(38,61,50,0.45)] transition-transform hover:-translate-y-1"
               >
-                <div
-                  aria-hidden="true"
-                  className={`relative grid h-48 place-items-center overflow-hidden rounded-[1.3rem] ${item.artClass}`}
-                >
-                  <span className="absolute top-3 left-3 rounded-full bg-white/85 px-3 py-1 text-[10px] font-semibold tracking-wider text-[#526557] uppercase">
-                    Sample
-                  </span>
-                  <span className="text-7xl drop-shadow-md transition-transform group-hover:scale-105">
-                    {item.illustration}
-                  </span>
+                <div className="relative grid h-48 place-items-center overflow-hidden rounded-[1.3rem] bg-[#efeee6]">
+                  {item.image_url ? (
+                    <img
+                      src={item.image_url}
+                      alt={item.name}
+                      className="size-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    />
+                  ) : (
+                    <UtensilsCrossed
+                      aria-hidden="true"
+                      size={36}
+                      className="text-[#526557]/60"
+                    />
+                  )}
                   <span className="absolute right-3 bottom-3 rounded-full bg-[#263d32]/85 px-3 py-1 text-[10px] font-medium tracking-wide text-white">
-                    {item.category}
+                    {item.category_name}
                   </span>
                 </div>
                 <div className="px-2 pt-4 pb-2">
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <h3 className="font-semibold text-[#263d32]">{item.name}</h3>
-                      <p className="mt-1 text-sm leading-5 text-muted-foreground">
-                        {item.description}
-                      </p>
+                      {item.description ? (
+                        <p className="mt-1 text-sm leading-5 text-muted-foreground">
+                          {item.description}
+                        </p>
+                      ) : null}
                     </div>
                     <p className="shrink-0 text-sm font-semibold text-[#263d32]">
                       {pesoFormatter.format(item.price)}
                     </p>
                   </div>
-                  <div className="mt-4 flex items-center justify-between">
-                    <span className="text-xs text-[#778176]">Preview price</span>
+                  <div className="mt-4 flex items-center justify-end">
                     <Button
                       type="button"
                       size="sm"
                       className="h-9 rounded-full bg-[#263d32] px-4 text-white hover:bg-[#385746]"
                       onClick={() => changeQuantity(item.id, 1)}
-                      aria-label={`Add ${item.name} to preview cart`}
+                      aria-label={`Add ${item.name} to order`}
                     >
                       <Plus aria-hidden="true" />
                       Add
@@ -427,9 +480,11 @@ export default function CustomerMenuPreview() {
         ) : (
           <div className="mt-6 rounded-3xl border border-dashed border-border bg-white/70 px-6 py-14 text-center">
             <Search aria-hidden="true" className="mx-auto text-muted-foreground" />
-            <p className="mt-3 font-medium text-[#263d32]">No sample dishes found</p>
+            <p className="mt-3 font-medium text-[#263d32]">No dishes found</p>
             <p className="mt-1 text-sm text-muted-foreground">
-              Try another search or category.
+              {items.length === 0
+                ? "Menu items added by the restaurant administrator will appear here."
+                : "Try another search or category."}
             </p>
           </div>
         )}
@@ -437,12 +492,12 @@ export default function CustomerMenuPreview() {
         {cartExpanded && (
           <section
             className="mt-8 rounded-3xl border border-[#263d32]/10 bg-white p-5 sm:p-7"
-            aria-label="Preview cart"
+            aria-label="Your order"
           >
             <div className="flex items-center justify-between gap-4">
               <div>
                 <p className="text-xs font-semibold tracking-widest text-[#b46b33] uppercase">
-                  Local preview only
+                  Order selection
                 </p>
                 <h3 className="mt-1 text-xl font-semibold text-[#263d32]">
                   Your order
@@ -452,7 +507,7 @@ export default function CustomerMenuPreview() {
                 type="button"
                 className="grid size-9 place-items-center rounded-full hover:bg-secondary"
                 onClick={() => setCartExpanded(false)}
-                aria-label="Close preview cart"
+                aria-label="Close order summary"
               >
                 <X aria-hidden="true" size={18} />
               </button>
@@ -495,19 +550,15 @@ export default function CustomerMenuPreview() {
                   </div>
                 ))}
                 <div className="flex items-center justify-between pt-4 font-semibold text-[#263d32]">
-                  <span>Preview subtotal</span>
+                  <span>Subtotal</span>
                   <span>{pesoFormatter.format(cartTotal)}</span>
                 </div>
               </div>
             ) : (
               <p className="mt-5 rounded-2xl bg-[#f5f4ee] px-4 py-6 text-center text-sm text-muted-foreground">
-                Your preview cart is empty. Add a sample dish to try it out.
+                Your cart is empty. Add a dish from the menu above.
               </p>
             )}
-            <p className="mt-4 text-xs leading-5 text-muted-foreground">
-              This sample cart is stored only in this page&apos;s temporary state.
-              It does not submit an order or contact a server.
-            </p>
           </section>
         )}
       </section>
@@ -517,7 +568,7 @@ export default function CustomerMenuPreview() {
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
             <div>
               <p className="text-xs text-muted-foreground">
-                {cartCount} sample {cartCount === 1 ? "item" : "items"}
+                {cartCount} {cartCount === 1 ? "item" : "items"}
               </p>
               <p className="font-semibold text-[#263d32]">
                 {pesoFormatter.format(cartTotal)}
@@ -530,7 +581,7 @@ export default function CustomerMenuPreview() {
               aria-expanded={cartExpanded}
             >
               <ShoppingBag aria-hidden="true" />
-              {cartExpanded ? "Hide preview cart" : "View preview cart"}
+              {cartExpanded ? "Hide order" : "View order"}
               <ArrowRight aria-hidden="true" />
             </Button>
           </div>
