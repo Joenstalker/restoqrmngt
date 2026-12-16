@@ -57,7 +57,8 @@ export default async function AdminReportsPage() {
       .limit(500),
     supabase
       .from("order_items")
-      .select("item_name_snapshot, quantity, line_subtotal, created_at")
+      .select("item_name_snapshot, quantity, line_subtotal, created_at, orders!inner(status)")
+      .neq("orders.status", "cancelled")
       .order("created_at", { ascending: false })
       .limit(1000),
     supabase.from("dining_sessions").select("id, table_id"),

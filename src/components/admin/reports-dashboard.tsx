@@ -9,7 +9,9 @@ import {
   Search,
   TrendingUp,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import { createClient } from "@/lib/supabase/browser";
 import type {
   ReportActivity,
   ReportOrderItem,
@@ -107,10 +109,32 @@ export function ReportsDashboard({
   activities: ReportActivity[];
   orderItems: ReportOrderItem[];
 }) {
+  const router = useRouter();
   const [period, setPeriod] = useState<PeriodFilter>("today");
   const [section, setSection] = useState<SectionFilter>("all");
   const [method, setMethod] = useState<MethodFilter>("all");
   const [query, setQuery] = useState("");
+
+  useEffect(() => {
+    const supabase = createClient();
+    const channel = supabase
+      .channel("admin-reports-live")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "payments" },
+        () => router.refresh(),
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "audit_events" },
+        () => router.refresh(),
+      )
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [router]);
 
   const normalizedQuery = query.trim().toLowerCase();
 
