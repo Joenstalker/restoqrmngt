@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { Printer, RotateCcw } from "lucide-react";
+import { Check, Copy, ExternalLink, Printer, RotateCcw } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import Swal from "sweetalert2";
 import {
@@ -38,6 +38,7 @@ export function TableOperations({
   const [tableQr, setTableQr] = useState<{ url: string; number: string } | null>(
     null,
   );
+  const [copiedLink, setCopiedLink] = useState(false);
   const [isPending, startTransition] = useTransition();
 
   function createTable() {
@@ -151,6 +152,20 @@ export function TableOperations({
     window.print();
   }
 
+  async function copyTableLink(url: string) {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 1800);
+    } catch {
+      await Swal.fire({
+        icon: "info",
+        title: "Table ordering URL",
+        text: url,
+      });
+    }
+  }
+
   return (
     <section className="space-y-6">
       <div className="grid gap-4 lg:grid-cols-2">
@@ -248,6 +263,9 @@ export function TableOperations({
               {tableQr.number} (expires after {expiryMinutes} minutes if no order
               is placed).
             </p>
+            <div className="mt-3 rounded-lg border border-border bg-secondary/50 px-3 py-2 font-mono text-xs break-all text-muted-foreground print:hidden">
+              {tableQr.url}
+            </div>
             <div className="mt-4 flex flex-wrap items-center justify-center gap-3 sm:justify-start print:hidden">
               <button
                 type="button"
@@ -257,6 +275,32 @@ export function TableOperations({
                 <Printer aria-hidden="true" size={15} />
                 Print QR card
               </button>
+              <button
+                type="button"
+                onClick={() => copyTableLink(tableQr.url)}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-white px-3 text-sm font-medium hover:bg-secondary"
+              >
+                {copiedLink ? (
+                  <>
+                    <Check aria-hidden="true" size={15} className="text-emerald-600" />
+                    Copied
+                  </>
+                ) : (
+                  <>
+                    <Copy aria-hidden="true" size={15} />
+                    Copy link
+                  </>
+                )}
+              </button>
+              <a
+                href={tableQr.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-white px-3 text-sm font-medium hover:bg-secondary"
+              >
+                <ExternalLink aria-hidden="true" size={15} />
+                Open link
+              </a>
               <button
                 className="text-sm font-medium text-primary underline-offset-4 hover:underline"
                 onClick={() => setTableQr(null)}
