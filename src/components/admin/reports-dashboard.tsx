@@ -4,13 +4,20 @@ import {
   Activity,
   Banknote,
   CreditCard,
-  Download,
+  FileSpreadsheet,
+  FileText,
   Receipt,
   Search,
   TrendingUp,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import Swal from "sweetalert2";
+import {
+  createTransactionsCsv,
+  createTransactionsWorkbook,
+  getTransactionExportFilename,
+} from "@/lib/reports/transaction-export";
 import { createClient } from "@/lib/supabase/browser";
 import type {
   ReportActivity,
@@ -100,6 +107,17 @@ function CornerReticles() {
   );
 }
 
+function downloadBlob(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export function ReportsDashboard({
   transactions,
   activities,
@@ -114,6 +132,7 @@ export function ReportsDashboard({
   const [section, setSection] = useState<SectionFilter>("all");
   const [method, setMethod] = useState<MethodFilter>("all");
   const [query, setQuery] = useState("");
+  const [isExporting, setIsExporting] = useState(false);
 
   useEffect(() => {
     const supabase = createClient();
@@ -149,7 +168,7 @@ export function ReportsDashboard({
         }
         if (normalizedQuery) {
           const haystack =
-            `${tx.table_number} ${tx.method} ${tx.recorded_by_name} ${tx.reference_number ?? ""}`.toLowerCase();
+            `${tx.table_number} ${tx.method} ${tx.recorded_by_name} ${tx.order_reference} ${tx.reference_number ?? ""}`.toLowerCase();
           if (!haystack.includes(normalizedQuery)) {
             return false;
           }
@@ -214,40 +233,38 @@ export function ReportsDashboard({
       .slice(0, 6);
   }, [filteredOrderItems]);
 
-  function exportTransactionsCsv() {
-    const headers = [
-      "Date",
-      "Table",
-      "Method",
-      "Amount Due (PHP)",
-      "Amount Received (PHP)",
-      "Change (PHP)",
-      "Reference",
-      "Recorded By",
-    ];
-    const rows = filteredTransactions.map((tx) => [
-      new Date(tx.recorded_at).toISOString(),
-      tx.table_number,
-      tx.method,
-      tx.amount_due_snapshot.toFixed(2),
-      tx.amount_received.toFixed(2),
-      tx.change_given.toFixed(2),
-      tx.reference_number ?? "",
-      tx.recorded_by_name,
-    ]);
-    const csv = [headers, ...rows]
-      .map((row) =>
-        row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(","),
-      )
-      .join("\n");
+  async function exportTransactionsXlsx() {
+    setIsExporting(true);
+    try {
+      const workbook = await createTransactionsWorkbook(filteredTransactions);
+      downloadBlob(workbook, getTransactionExportFilename("xlsx"));
+    } catch (error) {
+      console.error("Transaction workbook export failed.", error);
+      await Swal.fire({
+        icon: "error",
+        title: "Excel export failed",
+        text: "The transaction workbook could not be created. Please try again.",
+      });
+    } finally {
+      setIsExporting(false);
+    }
+  }
 
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `restaurant-transactions-${period}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
+  async function exportTransactionsCsv() {
+    try {
+      const csv = createTransactionsCsv(filteredTransactions);
+      downloadBlob(
+        new Blob([csv], { type: "text/csv;charset=utf-8;" }),
+        getTransactionExportFilename("csv"),
+      );
+    } catch (error) {
+      console.error("Transaction CSV export failed.", error);
+      await Swal.fire({
+        icon: "error",
+        title: "CSV export failed",
+        text: "The transaction CSV could not be created. Please try again.",
+      });
+    }
   }
 
   return (
@@ -319,15 +336,26 @@ export function ReportsDashboard({
             </select>
           </div>
 
-          <button
-            type="button"
-            onClick={exportTransactionsCsv}
-            disabled={filteredTransactions.length === 0}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-white px-3 text-xs font-semibold hover:bg-secondary disabled:opacity-50"
-          >
-            <Download aria-hidden="true" size={14} />
-            Export CSV
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={exportTransactionsXlsx}
+              disabled={filteredTransactions.length === 0 || isExporting}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#1B3B2B] px-3 text-xs font-semibold text-white transition hover:bg-[#263d32] disabled:opacity-50"
+            >
+              <FileSpreadsheet aria-hidden="true" size={14} />
+              {isExporting ? "Preparing Excel..." : "Export Excel"}
+            </button>
+            <button
+              type="button"
+              onClick={exportTransactionsCsv}
+              disabled={filteredTransactions.length === 0 || isExporting}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-white px-3 text-xs font-semibold hover:bg-secondary disabled:opacity-50"
+            >
+              <FileText aria-hidden="true" size={14} />
+              Export CSV
+            </button>
+          </div>
         </div>
       </section>
 

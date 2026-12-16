@@ -10,6 +10,7 @@ export type ReportTransaction = {
   amount_due_snapshot: number;
   amount_received: number;
   change_given: number;
+  order_reference: string;
   reference_number: string | null;
   recorded_by_name: string;
   recorded_at: string;
@@ -72,6 +73,34 @@ export default async function AdminReportsPage() {
   );
   const staffMap = new Map((rawProfiles ?? []).map((p) => [p.id, p.full_name]));
 
+  const paidSessionIds = Array.from(
+    new Set((rawPayments ?? []).map((payment) => payment.dining_session_id)),
+  );
+  let rawOrderReferences: { dining_session_id: string; order_ref: string }[] =
+    [];
+
+  if (paidSessionIds.length > 0) {
+    const { data, error } = await supabase
+      .from("orders")
+      .select("dining_session_id, order_ref")
+      .in("dining_session_id", paidSessionIds)
+      .neq("status", "cancelled")
+      .order("order_ref");
+
+    if (error) {
+      throw new Error("Unable to load transaction order references.");
+    }
+
+    rawOrderReferences = data ?? [];
+  }
+
+  const orderReferencesBySession = new Map<string, string[]>();
+  rawOrderReferences.forEach(({ dining_session_id, order_ref }) => {
+    const references = orderReferencesBySession.get(dining_session_id) ?? [];
+    references.push(order_ref);
+    orderReferencesBySession.set(dining_session_id, references);
+  });
+
   const transactions: ReportTransaction[] = (rawPayments ?? []).map((p) => ({
     id: p.id,
     dining_session_id: p.dining_session_id,
@@ -80,6 +109,9 @@ export default async function AdminReportsPage() {
     amount_due_snapshot: Number(p.amount_due_snapshot),
     amount_received: Number(p.amount_received),
     change_given: Number(p.change_given),
+    order_reference:
+      orderReferencesBySession.get(p.dining_session_id)?.join(", ") ??
+      "Unavailable",
     reference_number: p.reference_number,
     recorded_by_name: staffMap.get(p.recorded_by) ?? "Staff",
     recorded_at: p.recorded_at,
