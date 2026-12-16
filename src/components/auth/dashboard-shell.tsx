@@ -158,7 +158,7 @@ export function DashboardShell({
       <div className="flex flex-1">
         <aside
           className={cn(
-            "fixed inset-y-16 left-0 z-20 flex w-64 flex-col justify-between border-r border-border bg-white p-4 transition-transform md:static md:inset-y-auto md:translate-x-0",
+            "fixed top-16 bottom-0 left-0 z-20 flex w-64 shrink-0 flex-col justify-between overflow-hidden border-r border-border bg-white p-4 transition-transform md:sticky md:top-16 md:h-[calc(100vh-4rem)] md:translate-x-0",
             mobileNavOpen ? "translate-x-0 shadow-xl" : "-translate-x-full",
           )}
         >
