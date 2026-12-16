@@ -47,12 +47,14 @@ const permissionGroups: {
   {
     id: "admin",
     title: "Administration & Configuration",
-    description: "Overview, staff accounts, menu management, and restaurant settings.",
+    description:
+      "Overview, staff accounts, menu management, settings, and reports.",
     permissions: [
       "view_overview",
       "manage_staff",
       "manage_menu",
       "manage_settings",
+      "view_reports",
     ],
   },
 ];

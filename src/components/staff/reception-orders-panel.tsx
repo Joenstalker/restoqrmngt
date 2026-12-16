@@ -1,6 +1,6 @@
 "use client";
 
-import { BellRing, Check, Clock3 } from "lucide-react";
+import { Banknote, BellRing, Check, Clock3 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import Swal from "sweetalert2";
@@ -22,12 +22,15 @@ const pesoFormatter = new Intl.NumberFormat("en-PH", {
 export function ReceptionOrdersPanel({
   orders,
   profile,
+  paidSessionIds = [],
 }: {
   orders: OrderRecord[];
   profile: UserProfile;
+  paidSessionIds?: string[];
 }) {
   const router = useRouter();
   const [updatingKey, setUpdatingKey] = useState<string | null>(null);
+  const paidSet = new Set(paidSessionIds);
 
   useEffect(() => {
     const supabase = createClient();
@@ -101,6 +104,93 @@ export function ReceptionOrdersPanel({
       return;
     }
 
+    router.refresh();
+  }
+
+  async function recordPayment(order: OrderRecord) {
+    const sessionTotal = orders
+      .filter((item) => item.dining_session_id === order.dining_session_id)
+      .reduce((sum, item) => sum + item.total, 0);
+
+    const { value: formValues } = await Swal.fire<{
+      method: "cash" | "card" | "gcash";
+      received: number;
+      reference: string;
+    }>({
+      title: `Record payment · ${order.table_number}`,
+      html: `
+        <div class="space-y-3 text-left text-sm">
+          <p>Session food subtotal: <strong>${pesoFormatter.format(sessionTotal)}</strong></p>
+          <label class="block">
+            <span class="block text-xs font-semibold mb-1">Payment method</span>
+            <select id="pay-method" class="w-full rounded-lg border px-3 py-2">
+              <option value="cash">Cash</option>
+              <option value="card">Card</option>
+              <option value="gcash">GCash</option>
+            </select>
+          </label>
+          <label class="block">
+            <span class="block text-xs font-semibold mb-1">Amount received (PHP)</span>
+            <input id="pay-amount" type="number" step="0.01" min="${sessionTotal}" value="${sessionTotal.toFixed(2)}" class="w-full rounded-lg border px-3 py-2" />
+          </label>
+          <label class="block">
+            <span class="block text-xs font-semibold mb-1">Reference # (optional for Card/GCash)</span>
+            <input id="pay-ref" type="text" placeholder="Approval / Ref #" class="w-full rounded-lg border px-3 py-2" />
+          </label>
+        </div>
+      `,
+      showCancelButton: true,
+      confirmButtonText: "Confirm payment",
+      preConfirm: () => {
+        const method = (
+          document.getElementById("pay-method") as HTMLSelectElement
+        ).value as "cash" | "card" | "gcash";
+        const received = Number(
+          (document.getElementById("pay-amount") as HTMLInputElement).value,
+        );
+        const reference = (
+          document.getElementById("pay-ref") as HTMLInputElement
+        ).value.trim();
+
+        if (!received || received < sessionTotal) {
+          Swal.showValidationMessage(
+            `Enter at least ${pesoFormatter.format(sessionTotal)}.`,
+          );
+          return false;
+        }
+        return { method, received, reference };
+      },
+    });
+
+    if (!formValues) {
+      return;
+    }
+
+    setUpdatingKey(`pay-${order.dining_session_id}`);
+    const supabase = createClient();
+    const { error } = await supabase.rpc("record_session_payment", {
+      p_session_id: order.dining_session_id,
+      p_method: formValues.method,
+      p_amount_received: formValues.received,
+      p_reference_number: formValues.reference || null,
+    });
+    setUpdatingKey(null);
+
+    if (error) {
+      await Swal.fire({
+        icon: "error",
+        title: "Unable to record payment",
+        text: error.message,
+      });
+      return;
+    }
+
+    await Swal.fire({
+      icon: "success",
+      title: "Payment recorded",
+      timer: 1300,
+      showConfirmButton: false,
+    });
     router.refresh();
   }
 
@@ -221,6 +311,21 @@ export function ReceptionOrdersPanel({
                     <span>Total</span>
                     <span>{pesoFormatter.format(order.total)}</span>
                   </div>
+                  {paidSet.has(order.dining_session_id) ? (
+                    <p className="rounded-lg bg-emerald-100 px-3 py-1.5 text-center text-xs font-semibold text-emerald-900">
+                      Session Paid
+                    </p>
+                  ) : hasPermission(profile, "manage_tables") ? (
+                    <button
+                      type="button"
+                      disabled={updatingKey === `pay-${order.dining_session_id}`}
+                      onClick={() => recordPayment(order)}
+                      className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-border bg-white px-3 text-xs font-semibold text-[#263d32] transition hover:bg-secondary disabled:opacity-60"
+                    >
+                      <Banknote aria-hidden="true" size={14} />
+                      Record payment (Cash / Card)
+                    </button>
+                  ) : null}
                   {orderAction && canAdvanceOrder ? (
                     <button
                       type="button"

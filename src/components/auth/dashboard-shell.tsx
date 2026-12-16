@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  BarChart3,
   ChefHat,
   ConciergeBell,
   LayoutDashboard,
@@ -66,6 +67,12 @@ const navItems: NavItem[] = [
     label: "Settings",
     permission: "manage_settings",
     icon: Settings,
+  },
+  {
+    href: "/admin/reports",
+    label: "Reports & logs",
+    permission: "view_reports",
+    icon: BarChart3,
   },
   {
     href: "/account",

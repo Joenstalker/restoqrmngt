@@ -9,6 +9,7 @@ export const appPermissions = [
   "view_kitchen",
   "manage_menu",
   "manage_settings",
+  "view_reports",
   "order_confirm",
   "order_prepare",
   "order_ready",
@@ -45,6 +46,10 @@ export const permissionDetails: Record<
   manage_settings: {
     label: "Restaurant settings",
     description: "Configure restaurant details and service-charge rules.",
+  },
+  view_reports: {
+    label: "Reports, transactions & logs",
+    description: "View sales reports, payment transactions, and operational activity logs.",
   },
   order_confirm: {
     label: "Order: Confirm & send to kitchen",
@@ -130,6 +135,9 @@ export function getHomeForProfile(profile: UserProfile): string {
   }
   if (hasPermission(profile, "manage_settings")) {
     return "/admin/settings";
+  }
+  if (hasPermission(profile, "view_reports")) {
+    return "/admin/reports";
   }
   return "/account";
 }

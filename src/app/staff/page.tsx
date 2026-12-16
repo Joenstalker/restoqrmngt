@@ -18,7 +18,7 @@ import { requirePermission } from "@/lib/auth/server";
 export default async function StaffPage() {
   const profile = await requirePermission("manage_tables");
   const supabase = await createClient();
-  const [tablesResult, sessionsResult, activeSessionsResult, settings, allOrders] =
+  const [tablesResult, sessionsResult, activeSessionsResult, settings, allOrders, paymentsResult] =
     await Promise.all([
       supabase
         .from("restaurant_tables")
@@ -35,9 +35,13 @@ export default async function StaffPage() {
         .eq("status", "active"),
       getRestaurantSettings(),
       getKitchenOrders(),
+      supabase.from("payments").select("dining_session_id"),
     ]);
 
   const activeOrders = allOrders.filter((order) => order.status !== "completed");
+  const paidSessionIds = (paymentsResult.data ?? []).map(
+    (p) => p.dining_session_id,
+  );
 
   if (tablesResult.error) {
     throw new Error("Unable to load restaurant tables.");
@@ -283,7 +287,11 @@ export default async function StaffPage() {
         </article>
       </section>
 
-      <ReceptionOrdersPanel orders={activeOrders} profile={profile} />
+      <ReceptionOrdersPanel
+        orders={activeOrders}
+        profile={profile}
+        paidSessionIds={paidSessionIds}
+      />
 
       <div id="table-operations">
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
