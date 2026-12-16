@@ -4,17 +4,45 @@ import { ChefHat, Clock3 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import Swal from "sweetalert2";
+import {
+  hasPermission,
+  type AppPermission,
+  type UserProfile,
+} from "@/lib/auth/roles";
 import type { OrderRecord, OrderStatus } from "@/lib/orders/types";
 import { createClient } from "@/lib/supabase/browser";
 
 const nextTransition: Partial<
-  Record<OrderStatus, { next: OrderStatus; label: string }>
+  Record<
+    OrderStatus,
+    { next: OrderStatus; label: string; permission: AppPermission }
+  >
 > = {
-  pending: { next: "accepted", label: "Accept order" },
-  accepted: { next: "preparing", label: "Start preparing" },
-  preparing: { next: "ready", label: "Mark ready" },
-  ready: { next: "served", label: "Mark served" },
-  served: { next: "completed", label: "Complete" },
+  pending: {
+    next: "accepted",
+    label: "Confirm & send to kitchen",
+    permission: "order_confirm",
+  },
+  accepted: {
+    next: "preparing",
+    label: "Start preparing",
+    permission: "order_prepare",
+  },
+  preparing: {
+    next: "ready",
+    label: "Mark ready to serve",
+    permission: "order_ready",
+  },
+  ready: {
+    next: "served",
+    label: "Mark served",
+    permission: "order_serve",
+  },
+  served: {
+    next: "completed",
+    label: "Complete & release table",
+    permission: "order_complete",
+  },
 };
 
 const statusColors: Record<OrderStatus, string> = {
@@ -51,10 +79,28 @@ function formatElapsed(createdAt: string): string {
   return `${hours}h ${mins}m ago`;
 }
 
-export function KitchenBoard({ orders }: { orders: OrderRecord[] }) {
+export function KitchenBoard({
+  orders,
+  profile,
+}: {
+  orders: OrderRecord[];
+  profile: UserProfile;
+}) {
   const router = useRouter();
   const [filter, setFilter] = useState<"active" | OrderStatus>("active");
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const canConfirmPending = hasPermission(profile, "order_confirm");
+
+  const visibleTabs = useMemo(() => {
+    if (canConfirmPending) {
+      return [
+        { key: "active" as const, label: "Kitchen queue" },
+        { key: "pending" as const, label: "Awaiting reception" },
+        ...filterTabs.slice(1),
+      ];
+    }
+    return filterTabs;
+  }, [canConfirmPending]);
 
   useEffect(() => {
     const supabase = createClient();
@@ -111,7 +157,7 @@ export function KitchenBoard({ orders }: { orders: OrderRecord[] }) {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap gap-2" aria-label="Filter kitchen orders">
-        {filterTabs.map((tab) => {
+        {visibleTabs.map((tab) => {
           const active = filter === tab.key;
           const count =
             tab.key === "active"
@@ -144,6 +190,9 @@ export function KitchenBoard({ orders }: { orders: OrderRecord[] }) {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {visibleOrders.map((order) => {
             const action = nextTransition[order.status];
+            const canAdvance = action
+              ? hasPermission(profile, action.permission)
+              : false;
 
             return (
               <article
@@ -154,7 +203,9 @@ export function KitchenBoard({ orders }: { orders: OrderRecord[] }) {
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <p className="text-lg font-bold tracking-tight text-primary">
-                        Table {order.table_number}
+                        {/^table\s+/i.test(order.table_number)
+                          ? order.table_number
+                          : `Table ${order.table_number}`}
                       </p>
                       <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
                         <Clock3 aria-hidden="true" size={12} />
@@ -186,7 +237,7 @@ export function KitchenBoard({ orders }: { orders: OrderRecord[] }) {
                   ) : null}
                 </div>
 
-                {action ? (
+                {action && canAdvance ? (
                   <button
                     type="button"
                     disabled={updatingId === order.id}
@@ -195,6 +246,10 @@ export function KitchenBoard({ orders }: { orders: OrderRecord[] }) {
                   >
                     {updatingId === order.id ? "Updating..." : action.label}
                   </button>
+                ) : action ? (
+                  <p className="mt-5 rounded-xl bg-secondary/60 px-3 py-2 text-center text-xs text-muted-foreground">
+                    Waiting on assigned staff stage
+                  </p>
                 ) : null}
               </article>
             );

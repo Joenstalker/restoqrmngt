@@ -9,6 +9,11 @@ export const appPermissions = [
   "view_kitchen",
   "manage_menu",
   "manage_settings",
+  "order_confirm",
+  "order_prepare",
+  "order_ready",
+  "order_serve",
+  "order_complete",
 ] as const;
 
 export type AppPermission = (typeof appPermissions)[number];
@@ -41,12 +46,38 @@ export const permissionDetails: Record<
     label: "Restaurant settings",
     description: "Configure restaurant details and service-charge rules.",
   },
+  order_confirm: {
+    label: "Order: Confirm & send to kitchen",
+    description: "Accept awaiting reception orders and forward them to the kitchen.",
+  },
+  order_prepare: {
+    label: "Order: Start preparing",
+    description: "Move confirmed kitchen orders into the preparing stage.",
+  },
+  order_ready: {
+    label: "Order: Mark ready to serve",
+    description: "Mark preparing orders as ready for pickup/serving.",
+  },
+  order_serve: {
+    label: "Order: Mark served",
+    description: "Mark ready orders as served to the customer's table.",
+  },
+  order_complete: {
+    label: "Order: Complete & release table",
+    description: "Complete served orders and auto-release the table for new guests.",
+  },
 };
 
 export const defaultRolePermissions: Record<AppRole, readonly AppPermission[]> = {
   admin: appPermissions,
-  staff: ["manage_tables", "view_kitchen"],
-  kitchen: ["view_kitchen"],
+  staff: [
+    "manage_tables",
+    "view_kitchen",
+    "order_confirm",
+    "order_serve",
+    "order_complete",
+  ],
+  kitchen: ["view_kitchen", "order_prepare", "order_ready"],
 };
 
 export type UserProfile = {

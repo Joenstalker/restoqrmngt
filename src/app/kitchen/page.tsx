@@ -3,7 +3,7 @@ import { requirePermission } from "@/lib/auth/server";
 import { getKitchenOrders } from "@/lib/orders/queries";
 
 export default async function KitchenPage() {
-  await requirePermission("view_kitchen");
+  const profile = await requirePermission("view_kitchen");
   const orders = await getKitchenOrders();
 
   return (
@@ -14,10 +14,10 @@ export default async function KitchenPage() {
           Incoming order queue
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Accept and advance incoming table orders in real time.
+          Advance orders through the stages assigned to your account.
         </p>
       </header>
-      <KitchenBoard orders={orders} />
+      <KitchenBoard orders={orders} profile={profile} />
     </div>
   );
 }

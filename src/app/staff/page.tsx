@@ -37,7 +37,7 @@ export default async function StaffPage() {
       getKitchenOrders(),
     ]);
 
-  const pendingOrders = allOrders.filter((order) => order.status === "pending");
+  const activeOrders = allOrders.filter((order) => order.status !== "completed");
 
   if (tablesResult.error) {
     throw new Error("Unable to load restaurant tables.");
@@ -283,7 +283,7 @@ export default async function StaffPage() {
         </article>
       </section>
 
-      <ReceptionOrdersPanel orders={pendingOrders} />
+      <ReceptionOrdersPanel orders={activeOrders} profile={profile} />
 
       <div id="table-operations">
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
