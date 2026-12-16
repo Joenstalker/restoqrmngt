@@ -1,12 +1,15 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { Printer, RotateCcw } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import Swal from "sweetalert2";
 import {
   assignTableAction,
   createRestaurantTableAction,
 } from "@/app/staff/actions";
+import { createClient } from "@/lib/supabase/browser";
 
 type TableRecord = {
   id: string;
@@ -15,8 +18,21 @@ type TableRecord = {
   status: "available" | "occupied" | "cleaning";
 };
 
-export function TableOperations({ tables }: { tables: TableRecord[] }) {
+export function TableOperations({
+  tables,
+  initialExpiryMinutes = 30,
+  restaurantName = "Restaurant",
+}: {
+  tables: TableRecord[];
+  initialExpiryMinutes?: number;
+  restaurantName?: string;
+}) {
+  const router = useRouter();
   const [tableNumber, setTableNumber] = useState("");
+  const [expiryMinutes, setExpiryMinutes] = useState(
+    String(initialExpiryMinutes),
+  );
+  const [savingExpiry, setSavingExpiry] = useState(false);
   const [joinUrl, setJoinUrl] = useState<string | null>(null);
   const [assignedTable, setAssignedTable] = useState<string | null>(null);
   const [tableQr, setTableQr] = useState<{ url: string; number: string } | null>(
@@ -65,33 +81,129 @@ export function TableOperations({ tables }: { tables: TableRecord[] }) {
     });
   }
 
+  async function saveExpirySetting(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const minutes = Number(expiryMinutes);
+    if (!Number.isInteger(minutes) || minutes < 5 || minutes > 240) {
+      await Swal.fire({
+        icon: "error",
+        title: "Invalid expiry",
+        text: "Enter a whole number between 5 and 240 minutes.",
+      });
+      return;
+    }
+
+    setSavingExpiry(true);
+    const supabase = createClient();
+    const { error } = await supabase
+      .from("restaurant_settings")
+      .update({ qr_idle_expiry_minutes: minutes })
+      .eq("id", 1);
+    setSavingExpiry(false);
+
+    if (error) {
+      await Swal.fire({
+        icon: "error",
+        title: "Unable to save expiry",
+        text: error.message,
+      });
+      return;
+    }
+
+    await Swal.fire({
+      icon: "success",
+      title: `QR idle expiry set to ${minutes} minutes`,
+      timer: 1300,
+      showConfirmButton: false,
+    });
+    router.refresh();
+  }
+
+  async function releaseTable(table: TableRecord) {
+    const confirmation = await Swal.fire({
+      icon: "warning",
+      title: `Release Table ${table.table_number}?`,
+      text: "This closes the current session and resets the table to available.",
+      showCancelButton: true,
+      confirmButtonText: "Release table",
+    });
+    if (!confirmation.isConfirmed) {
+      return;
+    }
+
+    const supabase = createClient();
+    const { error } = await supabase.rpc("release_table_session", {
+      p_table_id: table.id,
+    });
+    if (error) {
+      await Swal.fire({
+        icon: "error",
+        title: "Unable to release table",
+        text: error.message,
+      });
+      return;
+    }
+
+    router.refresh();
+  }
+
+  function printTableQr() {
+    window.print();
+  }
+
   return (
     <section className="space-y-6">
-      <form
-        className="flex flex-col gap-3 rounded-xl border border-border bg-white p-4 sm:flex-row"
-        onSubmit={(event) => {
-          event.preventDefault();
-          createTable();
-        }}
-      >
-        <label className="flex-1 space-y-1 text-sm font-medium">
-          <span>Add a restaurant table</span>
-          <input
-            className="h-10 w-full rounded-lg border border-input px-3 outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            maxLength={20}
-            onChange={(event) => setTableNumber(event.target.value)}
-            placeholder="For example, 1 or Patio A"
-            value={tableNumber}
-          />
-        </label>
-        <button
-          className="h-10 self-end rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-60"
-          disabled={isPending}
-          type="submit"
+      <div className="grid gap-4 lg:grid-cols-2">
+        <form
+          className="flex flex-col gap-3 rounded-xl border border-border bg-white p-4 sm:flex-row"
+          onSubmit={(event) => {
+            event.preventDefault();
+            createTable();
+          }}
         >
-          Add table
-        </button>
-      </form>
+          <label className="flex-1 space-y-1 text-sm font-medium">
+            <span>Add a restaurant table</span>
+            <input
+              className="h-10 w-full rounded-lg border border-input px-3 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              maxLength={20}
+              onChange={(event) => setTableNumber(event.target.value)}
+              placeholder="For example, 1 or Patio A"
+              value={tableNumber}
+            />
+          </label>
+          <button
+            className="h-10 self-end rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-60"
+            disabled={isPending}
+            type="submit"
+          >
+            Add table
+          </button>
+        </form>
+
+        <form
+          className="flex flex-col gap-3 rounded-xl border border-border bg-white p-4 sm:flex-row"
+          onSubmit={saveExpirySetting}
+        >
+          <label className="flex-1 space-y-1 text-sm font-medium">
+            <span>QR idle expiry if no order placed (minutes)</span>
+            <input
+              type="number"
+              min={5}
+              max={240}
+              value={expiryMinutes}
+              onChange={(event) => setExpiryMinutes(event.target.value)}
+              className="h-10 w-full rounded-lg border border-input px-3 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            />
+          </label>
+          <button
+            className="h-10 self-end rounded-lg border border-border px-4 text-sm font-medium hover:bg-secondary disabled:opacity-60"
+            disabled={savingExpiry}
+            type="submit"
+          >
+            {savingExpiry ? "Saving..." : "Save expiry"}
+          </button>
+        </form>
+      </div>
 
       {joinUrl ? (
         <div className="flex flex-col items-center gap-4 rounded-xl border border-primary/20 bg-white p-6 text-center sm:flex-row sm:text-left">
@@ -119,21 +231,40 @@ export function TableOperations({ tables }: { tables: TableRecord[] }) {
       ) : null}
 
       {tableQr ? (
-        <div className="flex flex-col items-center gap-4 rounded-xl border border-border bg-white p-6 text-center sm:flex-row sm:text-left">
-          <QRCodeSVG value={tableQr.url} size={160} level="M" />
-          <div>
-            <h2 className="text-lg font-semibold">Permanent QR for table {tableQr.number}</h2>
-            <p className="mt-1 max-w-lg text-sm leading-6 text-muted-foreground">
-              This public QR opens the menu and identifies the table. It does
-              not grant access to an active dining session.
+        <div className="flex flex-col items-center gap-6 rounded-2xl border border-border bg-white p-6 text-center sm:flex-row sm:text-left print:border-2 print:border-black">
+          <div className="rounded-2xl border border-border bg-white p-4">
+            <QRCodeSVG value={tableQr.url} size={180} level="M" />
+            <p className="mt-2 text-center text-xs font-bold tracking-wider uppercase">
+              {restaurantName} · Table {tableQr.number}
             </p>
-            <button
-              className="mt-3 text-sm font-medium text-primary underline-offset-4 hover:underline"
-              onClick={() => setTableQr(null)}
-              type="button"
-            >
-              Hide table QR
-            </button>
+          </div>
+          <div>
+            <h2 className="text-lg font-semibold">
+              Printable QR for Table {tableQr.number}
+            </h2>
+            <p className="mt-1 max-w-lg text-sm leading-6 text-muted-foreground">
+              Print and place this QR on Table {tableQr.number}. When seated
+              guests scan it, they are automatically taken to the menu for Table{" "}
+              {tableQr.number} (expires after {expiryMinutes} minutes if no order
+              is placed).
+            </p>
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-3 sm:justify-start print:hidden">
+              <button
+                type="button"
+                onClick={printTableQr}
+                className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground"
+              >
+                <Printer aria-hidden="true" size={15} />
+                Print QR card
+              </button>
+              <button
+                className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+                onClick={() => setTableQr(null)}
+                type="button"
+              >
+                Hide table QR
+              </button>
+            </div>
           </div>
         </div>
       ) : null}
@@ -186,7 +317,14 @@ export function TableOperations({ tables }: { tables: TableRecord[] }) {
                     Assign
                   </button>
                 ) : (
-                  <span className="text-xs text-muted-foreground">In use</span>
+                  <button
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-sm font-medium hover:bg-secondary"
+                    onClick={() => releaseTable(table)}
+                    type="button"
+                  >
+                    <RotateCcw aria-hidden="true" size={14} />
+                    Release
+                  </button>
                 )}
               </div>
             </div>

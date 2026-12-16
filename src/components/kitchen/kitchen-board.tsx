@@ -27,9 +27,8 @@ const statusColors: Record<OrderStatus, string> = {
 };
 
 const filterTabs: { key: "active" | OrderStatus; label: string }[] = [
-  { key: "active", label: "Active queue" },
-  { key: "pending", label: "Pending" },
-  { key: "accepted", label: "Accepted" },
+  { key: "active", label: "Kitchen queue" },
+  { key: "accepted", label: "Confirmed" },
   { key: "preparing", label: "Preparing" },
   { key: "ready", label: "Ready" },
   { key: "served", label: "Served" },
@@ -81,7 +80,9 @@ export function KitchenBoard({ orders }: { orders: OrderRecord[] }) {
 
   const visibleOrders = useMemo(() => {
     if (filter === "active") {
-      return orders.filter((order) => order.status !== "completed");
+      return orders.filter(
+        (order) => order.status !== "pending" && order.status !== "completed",
+      );
     }
     return orders.filter((order) => order.status === filter);
   }, [orders, filter]);
@@ -114,7 +115,9 @@ export function KitchenBoard({ orders }: { orders: OrderRecord[] }) {
           const active = filter === tab.key;
           const count =
             tab.key === "active"
-              ? orders.filter((o) => o.status !== "completed").length
+              ? orders.filter(
+                  (o) => o.status !== "pending" && o.status !== "completed",
+                ).length
               : orders.filter((o) => o.status === tab.key).length;
 
           return (

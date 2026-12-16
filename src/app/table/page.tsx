@@ -1,11 +1,15 @@
 import Link from "next/link";
 import { TableOrderTracker } from "@/components/customer/table-order-tracker";
+import { getRestaurantSettings } from "@/lib/menu/queries";
 import { getActiveGuestSession, getSessionOrders } from "@/lib/orders/queries";
 
 export const instant = false;
 
 export default async function CustomerTablePage() {
-  const activeSession = await getActiveGuestSession();
+  const [activeSession, settings] = await Promise.all([
+    getActiveGuestSession(),
+    getRestaurantSettings(),
+  ]);
   const orders = activeSession
     ? await getSessionOrders(activeSession.sessionId, activeSession.tableNumber)
     : [];
@@ -22,8 +26,8 @@ export default async function CustomerTablePage() {
         {!activeSession ? (
           <div className="rounded-2xl border border-border bg-white p-6 text-sm leading-6 text-muted-foreground">
             <p>
-              No active dining session is linked to this device. Scan the session QR
-              provided by restaurant staff to join your table and place orders.
+              No active dining session is linked to this device. Scan the printed QR
+              code on your table to start ordering.
             </p>
           </div>
         ) : (
@@ -31,6 +35,7 @@ export default async function CustomerTablePage() {
             sessionId={activeSession.sessionId}
             tableNumber={activeSession.tableNumber}
             orders={orders}
+            settings={settings}
           />
         )}
       </div>

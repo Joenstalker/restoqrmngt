@@ -8,28 +8,36 @@ import {
   Sparkles,
   Users,
 } from "lucide-react";
+import { ReceptionOrdersPanel } from "@/components/staff/reception-orders-panel";
 import { TableOperations } from "@/components/staff/table-operations";
+import { getRestaurantSettings } from "@/lib/menu/queries";
+import { getKitchenOrders } from "@/lib/orders/queries";
 import { createClient } from "@/lib/supabase/server";
 import { requirePermission } from "@/lib/auth/server";
 
 export default async function StaffPage() {
   const profile = await requirePermission("manage_tables");
   const supabase = await createClient();
-  const [tablesResult, sessionsResult, activeSessionsResult] = await Promise.all([
-    supabase
-      .from("restaurant_tables")
-      .select("id, table_number, public_code, status")
-      .order("table_number"),
-    supabase
-      .from("dining_sessions")
-      .select("id, table_id, status, started_at")
-      .order("started_at", { ascending: false })
-      .limit(6),
-    supabase
-      .from("dining_sessions")
-      .select("id", { count: "exact", head: true })
-      .eq("status", "active"),
-  ]);
+  const [tablesResult, sessionsResult, activeSessionsResult, settings, allOrders] =
+    await Promise.all([
+      supabase
+        .from("restaurant_tables")
+        .select("id, table_number, public_code, status")
+        .order("table_number"),
+      supabase
+        .from("dining_sessions")
+        .select("id, table_id, status, started_at")
+        .order("started_at", { ascending: false })
+        .limit(6),
+      supabase
+        .from("dining_sessions")
+        .select("id", { count: "exact", head: true })
+        .eq("status", "active"),
+      getRestaurantSettings(),
+      getKitchenOrders(),
+    ]);
+
+  const pendingOrders = allOrders.filter((order) => order.status === "pending");
 
   if (tablesResult.error) {
     throw new Error("Unable to load restaurant tables.");
@@ -275,6 +283,8 @@ export default async function StaffPage() {
         </article>
       </section>
 
+      <ReceptionOrdersPanel orders={pendingOrders} />
+
       <div id="table-operations">
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -284,10 +294,14 @@ export default async function StaffPage() {
             <h2 className="mt-1 text-xl font-semibold">Table operations</h2>
           </div>
           <p className="text-sm text-muted-foreground">
-            Assign a table to start a guest session.
+            Print table QR codes, set idle expiry, or release tables.
           </p>
         </div>
-        <TableOperations tables={tables} />
+        <TableOperations
+          tables={tables}
+          initialExpiryMinutes={settings.qr_idle_expiry_minutes}
+          restaurantName={settings.restaurant_name}
+        />
       </div>
     </div>
   );

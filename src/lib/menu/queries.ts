@@ -23,6 +23,7 @@ const fallbackSettings: RestaurantSettings = {
   timezone: "Asia/Manila",
   service_charge_type: "none",
   service_charge_value: 0,
+  qr_idle_expiry_minutes: 30,
 };
 
 function getMenuImageUrl(
@@ -42,7 +43,7 @@ export async function getRestaurantSettings(): Promise<RestaurantSettings> {
   const { data, error } = await supabase
     .from("restaurant_settings")
     .select(
-      "id, restaurant_name, tagline, logo_path, address, contact_phone, contact_email, operating_hours, currency, timezone, service_charge_type, service_charge_value",
+      "id, restaurant_name, tagline, logo_path, address, contact_phone, contact_email, operating_hours, currency, timezone, service_charge_type, service_charge_value, qr_idle_expiry_minutes",
     )
     .eq("id", 1)
     .maybeSingle();
@@ -65,6 +66,7 @@ export async function getRestaurantSettings(): Promise<RestaurantSettings> {
     timezone: data.timezone,
     service_charge_type: data.service_charge_type,
     service_charge_value: Number(data.service_charge_value ?? 0),
+    qr_idle_expiry_minutes: Number(data.qr_idle_expiry_minutes ?? 30),
   };
 }
 

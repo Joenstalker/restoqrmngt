@@ -14,6 +14,7 @@ export type RestaurantSettings = {
   timezone: string;
   service_charge_type: ServiceChargeType;
   service_charge_value: number;
+  qr_idle_expiry_minutes: number;
 };
 
 export type MenuCategory = {

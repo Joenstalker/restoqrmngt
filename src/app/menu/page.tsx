@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import CustomerMenuPreview from "@/components/customer-menu-preview";
+import { TableQrAutoJoin } from "@/components/customer/table-qr-auto-join";
 import {
   getMenuData,
   getPublicAvailableTables,
@@ -7,7 +8,15 @@ import {
 } from "@/lib/menu/queries";
 import { getActiveGuestSession } from "@/lib/orders/queries";
 
-async function DynamicMenu() {
+async function DynamicMenu({
+  searchParams,
+}: {
+  searchParams: Promise<{ table?: string | string[] }>;
+}) {
+  const params = await searchParams;
+  const tablePublicCode =
+    typeof params.table === "string" ? params.table : null;
+
   const [settings, menu, availableTables, activeSession] = await Promise.all([
     getRestaurantSettings(),
     getMenuData({ includeInactive: false }),
@@ -16,17 +25,24 @@ async function DynamicMenu() {
   ]);
 
   return (
-    <CustomerMenuPreview
-      settings={settings}
-      categories={menu.categories}
-      items={menu.items}
-      availableTables={availableTables}
-      activeSession={activeSession}
-    />
+    <>
+      <TableQrAutoJoin tablePublicCode={tablePublicCode} />
+      <CustomerMenuPreview
+        settings={settings}
+        categories={menu.categories}
+        items={menu.items}
+        availableTables={availableTables}
+        activeSession={activeSession}
+      />
+    </>
   );
 }
 
-export default function MenuPage() {
+export default function MenuPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ table?: string | string[] }>;
+}) {
   return (
     <Suspense
       fallback={
@@ -35,7 +51,7 @@ export default function MenuPage() {
         </div>
       }
     >
-      <DynamicMenu />
+      <DynamicMenu searchParams={searchParams} />
     </Suspense>
   );
 }

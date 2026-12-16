@@ -1,9 +1,17 @@
 "use client";
 
-import { CheckCircle2, Clock3, UtensilsCrossed } from "lucide-react";
+import {
+  Banknote,
+  CheckCircle2,
+  Clock3,
+  CreditCard,
+  Receipt,
+  UtensilsCrossed,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
+import type { RestaurantSettings } from "@/lib/menu/types";
 import { orderStatuses, type OrderRecord, type OrderStatus } from "@/lib/orders/types";
 import { createClient } from "@/lib/supabase/browser";
 
@@ -14,10 +22,10 @@ const pesoFormatter = new Intl.NumberFormat("en-PH", {
 });
 
 const statusLabels: Record<OrderStatus, string> = {
-  pending: "Pending",
-  accepted: "Accepted",
+  pending: "Awaiting reception",
+  accepted: "Sent to kitchen",
   preparing: "Preparing",
-  ready: "Ready",
+  ready: "Ready to serve",
   served: "Served",
   completed: "Completed",
 };
@@ -35,10 +43,12 @@ export function TableOrderTracker({
   sessionId,
   tableNumber,
   orders,
+  settings,
 }: {
   sessionId: string;
   tableNumber: string;
   orders: OrderRecord[];
+  settings: RestaurantSettings;
 }) {
   const router = useRouter();
 
@@ -65,7 +75,14 @@ export function TableOrderTracker({
     };
   }, [sessionId, router]);
 
-  const sessionSubtotal = orders.reduce((sum, order) => sum + order.total, 0);
+  const subtotal = orders.reduce((sum, order) => sum + order.total, 0);
+  const serviceCharge =
+    subtotal === 0 || settings.service_charge_type === "none"
+      ? 0
+      : settings.service_charge_type === "percentage"
+        ? Math.round(subtotal * (settings.service_charge_value / 100) * 100) / 100
+        : settings.service_charge_value;
+  const grandTotal = subtotal + serviceCharge;
 
   return (
     <div className="space-y-6">
@@ -76,7 +93,7 @@ export function TableOrderTracker({
             Active session · Table {tableNumber}
           </span>
           <p className="mt-2 text-sm text-muted-foreground">
-            Orders placed by any joined device at Table {tableNumber} appear here live.
+            Orders placed at Table {tableNumber} update here automatically.
           </p>
         </div>
 
@@ -85,91 +102,157 @@ export function TableOrderTracker({
           className="inline-flex h-10 items-center gap-2 rounded-full bg-[#263d32] px-5 text-sm font-medium text-white hover:bg-[#385746]"
         >
           <UtensilsCrossed aria-hidden="true" size={15} />
-          Browse menu &amp; order
+          Add more items
         </Link>
       </section>
 
       {orders.length > 0 ? (
-        <div className="space-y-4">
-          {orders.map((order) => {
-            const currentStep = orderStatuses.indexOf(order.status);
+        <>
+          <div className="space-y-4">
+            {orders.map((order) => {
+              const currentStep = orderStatuses.indexOf(order.status);
 
-            return (
-              <article
-                key={order.id}
-                className="rounded-2xl border border-border bg-white p-5"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <Clock3 aria-hidden="true" size={14} />
-                    <span>
-                      Placed{" "}
-                      {new Date(order.created_at).toLocaleTimeString([], {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
+              return (
+                <article
+                  key={order.id}
+                  className="rounded-2xl border border-border bg-white p-5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                      <Clock3 aria-hidden="true" size={14} />
+                      <span>
+                        Placed{" "}
+                        {new Date(order.created_at).toLocaleTimeString([], {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </span>
+                    </div>
+                    <span
+                      className={`rounded-full px-3 py-1 text-xs font-semibold ${statusBadgeStyles[order.status]}`}
+                    >
+                      {statusLabels[order.status]}
                     </span>
                   </div>
-                  <span
-                    className={`rounded-full px-3 py-1 text-xs font-semibold ${statusBadgeStyles[order.status]}`}
-                  >
-                    {statusLabels[order.status]}
-                  </span>
-                </div>
 
-                <div className="mt-4 grid grid-cols-6 gap-1.5" aria-label="Order progress">
-                  {orderStatuses.map((step, index) => (
-                    <div key={step} className="space-y-1">
-                      <div
-                        className={`h-1.5 rounded-full ${
-                          index <= currentStep ? "bg-[#263d32]" : "bg-secondary"
-                        }`}
-                      />
-                      <p className="hidden text-[10px] text-muted-foreground sm:block">
-                        {statusLabels[step]}
-                      </p>
-                    </div>
-                  ))}
-                </div>
+                  <div className="mt-4 grid grid-cols-6 gap-1.5" aria-label="Order progress">
+                    {orderStatuses.map((step, index) => (
+                      <div key={step} className="space-y-1">
+                        <div
+                          className={`h-1.5 rounded-full ${
+                            index <= currentStep ? "bg-[#263d32]" : "bg-secondary"
+                          }`}
+                        />
+                        <p className="hidden text-[10px] text-muted-foreground sm:block">
+                          {statusLabels[step]}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
 
-                <ul className="mt-4 divide-y divide-border text-sm">
-                  {order.items.map((item) => (
-                    <li
-                      key={item.id}
-                      className="flex items-center justify-between gap-4 py-2.5"
-                    >
-                      <span>
-                        <span className="font-semibold text-[#263d32]">
-                          {item.quantity}×
-                        </span>{" "}
-                        {item.item_name_snapshot}
-                      </span>
-                      <span className="font-medium">
-                        {pesoFormatter.format(item.line_subtotal)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+                  <ul className="mt-4 divide-y divide-border text-sm">
+                    {order.items.map((item) => (
+                      <li
+                        key={item.id}
+                        className="flex items-center justify-between gap-4 py-2.5"
+                      >
+                        <span>
+                          <span className="font-semibold text-[#263d32]">
+                            {item.quantity}×
+                          </span>{" "}
+                          {item.item_name_snapshot}
+                        </span>
+                        <span className="font-medium">
+                          {pesoFormatter.format(item.line_subtotal)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
 
-                {order.notes ? (
-                  <p className="mt-3 rounded-xl bg-secondary/60 px-3 py-2 text-xs text-muted-foreground">
-                    Note: {order.notes}
-                  </p>
-                ) : null}
-
-                <div className="mt-3 flex items-center justify-between border-t border-border pt-3 text-sm font-semibold text-[#263d32]">
-                  <span>Order total</span>
-                  <span>{pesoFormatter.format(order.total)}</span>
-                </div>
-              </article>
-            );
-          })}
-
-          <div className="flex items-center justify-between rounded-2xl border border-border bg-white p-5 font-semibold text-[#263d32]">
-            <span>Running session subtotal</span>
-            <span className="text-lg">{pesoFormatter.format(sessionSubtotal)}</span>
+                  {order.notes ? (
+                    <p className="mt-3 rounded-xl bg-secondary/60 px-3 py-2 text-xs text-muted-foreground">
+                      Note: {order.notes}
+                    </p>
+                  ) : null}
+                </article>
+              );
+            })}
           </div>
-        </div>
+
+          <section
+            aria-label="Digital receipt"
+            className="rounded-2xl border border-border bg-white p-6"
+          >
+            <div className="flex items-center justify-between gap-4 border-b border-dashed border-border pb-4">
+              <div className="flex items-center gap-2.5">
+                <Receipt aria-hidden="true" size={20} className="text-[#263d32]" />
+                <div>
+                  <h2 className="text-base font-semibold text-[#263d32]">
+                    {settings.restaurant_name} — Receipt
+                  </h2>
+                  <p className="text-xs text-muted-foreground">
+                    Table {tableNumber} · Session #{sessionId.slice(0, 8).toUpperCase()}
+                  </p>
+                </div>
+              </div>
+              <span className="rounded-full bg-secondary px-3 py-1 text-xs font-medium">
+                {orders.length} {orders.length === 1 ? "order" : "orders"}
+              </span>
+            </div>
+
+            <dl className="mt-4 space-y-2 text-sm">
+              <div className="flex justify-between text-muted-foreground">
+                <dt>Food subtotal</dt>
+                <dd>{pesoFormatter.format(subtotal)}</dd>
+              </div>
+              {serviceCharge > 0 ? (
+                <div className="flex justify-between text-muted-foreground">
+                  <dt>
+                    Service charge
+                    {settings.service_charge_type === "percentage"
+                      ? ` (${settings.service_charge_value}%)`
+                      : ""}
+                  </dt>
+                  <dd>{pesoFormatter.format(serviceCharge)}</dd>
+                </div>
+              ) : null}
+              <div className="flex justify-between border-t border-border pt-3 text-base font-bold text-[#263d32]">
+                <dt>Total due</dt>
+                <dd>{pesoFormatter.format(grandTotal)}</dd>
+              </div>
+            </dl>
+
+            <div className="mt-6 rounded-2xl border border-[#263d32]/15 bg-[#f5f4ee] p-4">
+              <p className="text-xs font-semibold tracking-wider text-[#263d32] uppercase">
+                How to pay
+              </p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                When you are ready to settle your bill, proceed to the Reception /
+                Cashier counter with <strong>Table {tableNumber}</strong> and choose:
+              </p>
+              <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
+                <div className="flex items-center gap-3 rounded-xl bg-white p-3">
+                  <Banknote aria-hidden="true" size={20} className="text-emerald-700" />
+                  <div>
+                    <p className="text-sm font-semibold text-[#263d32]">Cash</p>
+                    <p className="text-xs text-muted-foreground">
+                      Pay directly at the counter or to your server
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3 rounded-xl bg-white p-3">
+                  <CreditCard aria-hidden="true" size={20} className="text-[#b46b33]" />
+                  <div>
+                    <p className="text-sm font-semibold text-[#263d32]">Card</p>
+                    <p className="text-xs text-muted-foreground">
+                      Tap or swipe your card at the Reception terminal
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        </>
       ) : (
         <div className="rounded-2xl border border-dashed border-border bg-white p-10 text-center">
           <UtensilsCrossed
@@ -179,7 +262,7 @@ export function TableOrderTracker({
           />
           <p className="mt-3 font-medium">No orders placed yet</p>
           <p className="mt-1 text-sm text-muted-foreground">
-            Open the menu, add dishes to your order, and tap Place Order to send them to the kitchen.
+            Open the menu, add dishes to your order, and tap Place Order to send them to reception.
           </p>
         </div>
       )}
