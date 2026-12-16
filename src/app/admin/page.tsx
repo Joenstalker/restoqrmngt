@@ -4,6 +4,29 @@ import { hasPermission } from "@/lib/auth/roles";
 import { requirePermission } from "@/lib/auth/server";
 import { createClient } from "@/lib/supabase/server";
 
+function HudCornerReticles() {
+  return (
+    <>
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute top-2 left-2 size-2 border-t border-l border-[#263d32]/35"
+      />
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute top-2 right-2 size-2 border-t border-r border-[#263d32]/35"
+      />
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute bottom-2 left-2 size-2 border-b border-l border-[#263d32]/35"
+      />
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute right-2 bottom-2 size-2 border-r border-b border-[#263d32]/35"
+      />
+    </>
+  );
+}
+
 export default async function AdminOverviewPage() {
   const profile = await requirePermission("view_overview");
   const supabase = await createClient();
@@ -41,14 +64,15 @@ export default async function AdminOverviewPage() {
       </header>
 
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-2xl border border-border bg-white p-5">
+        <div className="hud-glass-card rounded-2xl p-5">
+          <HudCornerReticles />
           <div className="flex items-center justify-between text-muted-foreground">
-            <span className="text-xs font-semibold uppercase tracking-wide">
+            <span className="text-xs font-semibold tracking-wide uppercase">
               Total tables
             </span>
             <Table2 aria-hidden="true" size={18} />
           </div>
-          <p className="mt-3 text-3xl font-semibold tracking-tight">
+          <p className="mt-3 font-mono text-3xl font-semibold tracking-tight tabular-nums text-[#1f3329]">
             {tables.length}
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
@@ -56,43 +80,72 @@ export default async function AdminOverviewPage() {
           </p>
         </div>
 
-        <div className="rounded-2xl border border-border bg-white p-5">
+        <div className="hud-glass-card overflow-hidden rounded-2xl p-5">
+          <HudCornerReticles />
           <div className="flex items-center justify-between text-muted-foreground">
-            <span className="text-xs font-semibold uppercase tracking-wide">
+            <span className="text-xs font-semibold tracking-wide uppercase">
               Active sessions
             </span>
             <ConciergeBell aria-hidden="true" size={18} />
           </div>
-          <p className="mt-3 text-3xl font-semibold tracking-tight">
+          <p className="mt-3 font-mono text-3xl font-semibold tracking-tight tabular-nums text-[#1f3329]">
             {activeSessionsCount}
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
             Tables currently hosting guests
           </p>
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 240 16"
+            preserveAspectRatio="none"
+            className="pointer-events-none absolute inset-x-3 bottom-1.5 h-3.5 w-[calc(100%-1.5rem)]"
+          >
+            <path
+              d="M0 10 L142 10 L150 4 L157 13 L165 7 L172 10 L240 10"
+              fill="none"
+              stroke="rgba(16, 185, 129, 0.55)"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
         </div>
 
-        <div className="rounded-2xl border border-border bg-white p-5">
+        <div className="hud-glass-card rounded-2xl p-5">
+          <HudCornerReticles />
           <div className="flex items-center justify-between text-muted-foreground">
-            <span className="text-xs font-semibold uppercase tracking-wide">
+            <span className="text-xs font-semibold tracking-wide uppercase">
               Kitchen queue
             </span>
             <ChefHat aria-hidden="true" size={18} />
           </div>
-          <p className="mt-3 text-3xl font-semibold tracking-tight">Ready</p>
+          <div className="mt-3 flex items-center gap-3">
+            <p className="font-mono text-3xl font-semibold tracking-tight text-[#1f3329]">
+              Ready
+            </p>
+            <span
+              aria-hidden="true"
+              className="relative flex size-4 items-center justify-center"
+            >
+              <span className="animate-hud-radar absolute inset-0 rounded-full bg-emerald-400/50" />
+              <span className="size-2.5 rounded-full bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.95)]" />
+            </span>
+          </div>
           <p className="mt-1 text-xs text-muted-foreground">
             Kitchen display is active
           </p>
         </div>
 
         {profile.role === "admin" ? (
-          <div className="rounded-2xl border border-border bg-white p-5">
+          <div className="hud-glass-card rounded-2xl p-5">
+            <HudCornerReticles />
             <div className="flex items-center justify-between text-muted-foreground">
-              <span className="text-xs font-semibold uppercase tracking-wide">
+              <span className="text-xs font-semibold tracking-wide uppercase">
                 Staff accounts
               </span>
               <Users aria-hidden="true" size={18} />
             </div>
-            <p className="mt-3 text-3xl font-semibold tracking-tight">
+            <p className="mt-3 font-mono text-3xl font-semibold tracking-tight tabular-nums text-[#1f3329]">
               {activeStaffCount}
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
@@ -108,8 +161,9 @@ export default async function AdminOverviewPage() {
           {hasPermission(profile, "manage_staff") ? (
             <Link
               href="/admin/staff"
-              className="rounded-2xl border border-border bg-white p-5 transition-colors hover:bg-secondary/60"
+              className="hud-glass-card rounded-2xl p-5 transition-all hover:-translate-y-0.5 hover:border-[#263d32]/30"
             >
+              <HudCornerReticles />
               <p className="font-semibold">Staff &amp; RBAC management</p>
               <p className="mt-1 text-sm text-muted-foreground">
                 Invite employees, view profiles, and configure role or global permissions.
@@ -120,8 +174,9 @@ export default async function AdminOverviewPage() {
           {hasPermission(profile, "manage_tables") ? (
             <Link
               href="/staff"
-              className="rounded-2xl border border-border bg-white p-5 transition-colors hover:bg-secondary/60"
+              className="hud-glass-card rounded-2xl p-5 transition-all hover:-translate-y-0.5 hover:border-[#263d32]/30"
             >
+              <HudCornerReticles />
               <p className="font-semibold">Reception desk</p>
               <p className="mt-1 text-sm text-muted-foreground">
                 Create tables, assign dining sessions, and generate guest QR codes.
@@ -132,8 +187,9 @@ export default async function AdminOverviewPage() {
           {hasPermission(profile, "view_kitchen") ? (
             <Link
               href="/kitchen"
-              className="rounded-2xl border border-border bg-white p-5 transition-colors hover:bg-secondary/60"
+              className="hud-glass-card rounded-2xl p-5 transition-all hover:-translate-y-0.5 hover:border-[#263d32]/30"
             >
+              <HudCornerReticles />
               <p className="font-semibold">Kitchen display</p>
               <p className="mt-1 text-sm text-muted-foreground">
                 Monitor incoming orders and preparation status.

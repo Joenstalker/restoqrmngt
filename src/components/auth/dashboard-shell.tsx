@@ -102,8 +102,8 @@ export function DashboardShell({
     .join("");
 
   return (
-    <div className="flex min-h-screen flex-col bg-secondary/60">
-      <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between border-b border-border bg-white px-4 sm:px-6">
+    <div className="hud-blueprint-surface flex min-h-screen flex-col">
+      <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between border-b border-[#263d32]/12 bg-white/85 px-4 backdrop-blur-md sm:px-6">
         <div className="flex items-center gap-3">
           <button
             type="button"
@@ -158,7 +158,7 @@ export function DashboardShell({
       <div className="flex flex-1">
         <aside
           className={cn(
-            "fixed top-16 bottom-0 left-0 z-20 flex w-64 shrink-0 flex-col justify-between overflow-hidden border-r border-border bg-white p-4 transition-transform md:sticky md:top-16 md:h-[calc(100vh-4rem)] md:translate-x-0",
+            "fixed top-16 bottom-0 left-0 z-20 flex w-64 shrink-0 flex-col justify-between overflow-hidden border-r border-[#263d32]/12 bg-white/80 p-4 backdrop-blur-md transition-transform md:sticky md:top-16 md:h-[calc(100vh-4rem)] md:translate-x-0",
             mobileNavOpen ? "translate-x-0 shadow-xl" : "-translate-x-full",
           )}
         >
@@ -176,14 +176,28 @@ export function DashboardShell({
                   href={item.href}
                   onClick={() => setMobileNavOpen(false)}
                   className={cn(
-                    "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+                    "relative flex items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all",
                     isActive
-                      ? "bg-primary text-primary-foreground"
-                      : "text-muted-foreground hover:bg-secondary hover:text-foreground",
+                      ? "bg-gradient-to-r from-[#263d32] to-[#2e4b3d] text-primary-foreground shadow-[0_6px_18px_-6px_rgba(38,61,50,0.55)]"
+                      : "text-muted-foreground hover:bg-secondary/80 hover:text-foreground",
                   )}
                 >
-                  <Icon aria-hidden="true" size={17} />
-                  <span>{item.label}</span>
+                  {isActive ? (
+                    <span
+                      aria-hidden="true"
+                      className="absolute top-1.5 bottom-1.5 left-0 w-1 rounded-r-full bg-emerald-300 shadow-[0_0_10px_rgba(110,231,183,0.95)]"
+                    />
+                  ) : null}
+                  <span className="flex items-center gap-3">
+                    <Icon aria-hidden="true" size={17} />
+                    <span>{item.label}</span>
+                  </span>
+                  {isActive ? (
+                    <span
+                      aria-hidden="true"
+                      className="size-2 rounded-full bg-emerald-300 shadow-[0_0_8px_rgba(110,231,183,0.95)]"
+                    />
+                  ) : null}
                 </Link>
               );
             })}
