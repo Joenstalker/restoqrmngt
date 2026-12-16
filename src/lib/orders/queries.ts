@@ -1,0 +1,191 @@
+import "server-only";
+
+import { connection } from "next/server";
+import { getAuthenticatedSubject } from "@/lib/auth/server";
+import type {
+  ActiveGuestSession,
+  OrderItemSnapshot,
+  OrderRecord,
+  OrderStatus,
+} from "@/lib/orders/types";
+import { createClient } from "@/lib/supabase/server";
+
+export async function getActiveGuestSession(): Promise<ActiveGuestSession | null> {
+  await connection();
+  const subject = await getAuthenticatedSubject();
+  if (!subject) {
+    return null;
+  }
+
+  const supabase = await createClient();
+  const { data: memberships, error: membershipError } = await supabase
+    .from("dining_session_members")
+    .select("session_id")
+    .eq("auth_user_id", subject)
+    .is("revoked_at", null)
+    .order("joined_at", { ascending: false })
+    .limit(5);
+
+  if (membershipError || !memberships || memberships.length === 0) {
+    return null;
+  }
+
+  for (const membership of memberships) {
+    const { data: session } = await supabase
+      .from("dining_sessions")
+      .select("id, table_id")
+      .eq("id", membership.session_id)
+      .eq("status", "active")
+      .maybeSingle();
+
+    if (!session) {
+      continue;
+    }
+
+    const { data: table } = await supabase
+      .from("restaurant_tables")
+      .select("table_number")
+      .eq("id", session.table_id)
+      .maybeSingle();
+
+    if (table) {
+      return {
+        sessionId: session.id,
+        tableNumber: table.table_number,
+      };
+    }
+  }
+
+  return null;
+}
+
+export async function getSessionOrders(
+  sessionId: string,
+  tableNumber: string,
+): Promise<OrderRecord[]> {
+  await connection();
+  const supabase = await createClient();
+
+  const { data: orders, error: ordersError } = await supabase
+    .from("orders")
+    .select("id, dining_session_id, status, notes, created_at, updated_at")
+    .eq("dining_session_id", sessionId)
+    .order("created_at", { ascending: false });
+
+  if (ordersError || !orders || orders.length === 0) {
+    return [];
+  }
+
+  const orderIds = orders.map((order) => order.id);
+  const { data: rawItems } = await supabase
+    .from("order_items")
+    .select(
+      "id, order_id, menu_item_id, item_name_snapshot, unit_price_snapshot, quantity, line_subtotal",
+    )
+    .in("order_id", orderIds);
+
+  const itemsByOrder = new Map<string, OrderItemSnapshot[]>();
+  (rawItems ?? []).forEach((item) => {
+    const list = itemsByOrder.get(item.order_id) ?? [];
+    list.push({
+      id: item.id,
+      menu_item_id: item.menu_item_id,
+      item_name_snapshot: item.item_name_snapshot,
+      unit_price_snapshot: Number(item.unit_price_snapshot),
+      quantity: item.quantity,
+      line_subtotal: Number(item.line_subtotal),
+    });
+    itemsByOrder.set(item.order_id, list);
+  });
+
+  return orders.map((order) => {
+    const items = itemsByOrder.get(order.id) ?? [];
+    const total = items.reduce((sum, item) => sum + item.line_subtotal, 0);
+    return {
+      id: order.id,
+      dining_session_id: order.dining_session_id,
+      table_number: tableNumber,
+      status: order.status as OrderStatus,
+      notes: order.notes,
+      created_at: order.created_at,
+      updated_at: order.updated_at,
+      items,
+      total,
+    };
+  });
+}
+
+export async function getKitchenOrders(): Promise<OrderRecord[]> {
+  await connection();
+  const supabase = await createClient();
+
+  const { data: orders, error: ordersError } = await supabase
+    .from("orders")
+    .select("id, dining_session_id, status, notes, created_at, updated_at")
+    .order("created_at", { ascending: true })
+    .limit(100);
+
+  if (ordersError || !orders || orders.length === 0) {
+    return [];
+  }
+
+  const sessionIds = [...new Set(orders.map((order) => order.dining_session_id))];
+  const orderIds = orders.map((order) => order.id);
+
+  const [{ data: sessions }, { data: rawItems }] = await Promise.all([
+    supabase
+      .from("dining_sessions")
+      .select("id, table_id")
+      .in("id", sessionIds),
+    supabase
+      .from("order_items")
+      .select(
+        "id, order_id, menu_item_id, item_name_snapshot, unit_price_snapshot, quantity, line_subtotal",
+      )
+      .in("order_id", orderIds),
+  ]);
+
+  const tableIds = [...new Set((sessions ?? []).map((s) => s.table_id))];
+  const { data: tables } =
+    tableIds.length > 0
+      ? await supabase
+          .from("restaurant_tables")
+          .select("id, table_number")
+          .in("id", tableIds)
+      : { data: [] };
+
+  const tableMap = new Map((tables ?? []).map((t) => [t.id, t.table_number]));
+  const sessionTableMap = new Map(
+    (sessions ?? []).map((s) => [s.id, tableMap.get(s.table_id) ?? "?"]),
+  );
+
+  const itemsByOrder = new Map<string, OrderItemSnapshot[]>();
+  (rawItems ?? []).forEach((item) => {
+    const list = itemsByOrder.get(item.order_id) ?? [];
+    list.push({
+      id: item.id,
+      menu_item_id: item.menu_item_id,
+      item_name_snapshot: item.item_name_snapshot,
+      unit_price_snapshot: Number(item.unit_price_snapshot),
+      quantity: item.quantity,
+      line_subtotal: Number(item.line_subtotal),
+    });
+    itemsByOrder.set(item.order_id, list);
+  });
+
+  return orders.map((order) => {
+    const items = itemsByOrder.get(order.id) ?? [];
+    const total = items.reduce((sum, item) => sum + item.line_subtotal, 0);
+    return {
+      id: order.id,
+      dining_session_id: order.dining_session_id,
+      table_number: sessionTableMap.get(order.dining_session_id) ?? "?",
+      status: order.status as OrderStatus,
+      notes: order.notes,
+      created_at: order.created_at,
+      updated_at: order.updated_at,
+      items,
+      total,
+    };
+  });
+}

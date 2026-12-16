@@ -5,12 +5,14 @@ import {
   getPublicAvailableTables,
   getRestaurantSettings,
 } from "@/lib/menu/queries";
+import { getActiveGuestSession } from "@/lib/orders/queries";
 
 async function DynamicMenu() {
-  const [settings, menu, availableTables] = await Promise.all([
+  const [settings, menu, availableTables, activeSession] = await Promise.all([
     getRestaurantSettings(),
     getMenuData({ includeInactive: false }),
     getPublicAvailableTables(),
+    getActiveGuestSession(),
   ]);
 
   return (
@@ -19,6 +21,7 @@ async function DynamicMenu() {
       categories={menu.categories}
       items={menu.items}
       availableTables={availableTables}
+      activeSession={activeSession}
     />
   );
 }

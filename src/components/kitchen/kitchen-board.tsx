@@ -1,0 +1,215 @@
+"use client";
+
+import { ChefHat, Clock3 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import Swal from "sweetalert2";
+import type { OrderRecord, OrderStatus } from "@/lib/orders/types";
+import { createClient } from "@/lib/supabase/browser";
+
+const nextTransition: Partial<
+  Record<OrderStatus, { next: OrderStatus; label: string }>
+> = {
+  pending: { next: "accepted", label: "Accept order" },
+  accepted: { next: "preparing", label: "Start preparing" },
+  preparing: { next: "ready", label: "Mark ready" },
+  ready: { next: "served", label: "Mark served" },
+  served: { next: "completed", label: "Complete" },
+};
+
+const statusColors: Record<OrderStatus, string> = {
+  pending: "bg-amber-100 text-amber-900 border-amber-300",
+  accepted: "bg-sky-100 text-sky-900 border-sky-300",
+  preparing: "bg-indigo-100 text-indigo-900 border-indigo-300",
+  ready: "bg-emerald-100 text-emerald-900 border-emerald-300",
+  served: "bg-teal-100 text-teal-900 border-teal-300",
+  completed: "bg-secondary text-muted-foreground border-border",
+};
+
+const filterTabs: { key: "active" | OrderStatus; label: string }[] = [
+  { key: "active", label: "Active queue" },
+  { key: "pending", label: "Pending" },
+  { key: "accepted", label: "Accepted" },
+  { key: "preparing", label: "Preparing" },
+  { key: "ready", label: "Ready" },
+  { key: "served", label: "Served" },
+  { key: "completed", label: "Completed" },
+];
+
+function formatElapsed(createdAt: string): string {
+  const diffMinutes = Math.max(
+    0,
+    Math.floor((Date.now() - new Date(createdAt).getTime()) / 60000),
+  );
+  if (diffMinutes < 1) {
+    return "Just now";
+  }
+  if (diffMinutes < 60) {
+    return `${diffMinutes}m ago`;
+  }
+  const hours = Math.floor(diffMinutes / 60);
+  const mins = diffMinutes % 60;
+  return `${hours}h ${mins}m ago`;
+}
+
+export function KitchenBoard({ orders }: { orders: OrderRecord[] }) {
+  const router = useRouter();
+  const [filter, setFilter] = useState<"active" | OrderStatus>("active");
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const supabase = createClient();
+    const channel = supabase
+      .channel("kitchen-orders-queue")
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "orders",
+        },
+        () => {
+          router.refresh();
+        },
+      )
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [router]);
+
+  const visibleOrders = useMemo(() => {
+    if (filter === "active") {
+      return orders.filter((order) => order.status !== "completed");
+    }
+    return orders.filter((order) => order.status === filter);
+  }, [orders, filter]);
+
+  async function advanceOrder(orderId: string, nextStatus: OrderStatus) {
+    setUpdatingId(orderId);
+    const supabase = createClient();
+    const { error } = await supabase.rpc("update_order_status", {
+      p_order_id: orderId,
+      p_next_status: nextStatus,
+    });
+    setUpdatingId(null);
+
+    if (error) {
+      await Swal.fire({
+        icon: "error",
+        title: "Unable to update order",
+        text: error.message || "Check your kitchen permissions and try again.",
+      });
+      return;
+    }
+
+    router.refresh();
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap gap-2" aria-label="Filter kitchen orders">
+        {filterTabs.map((tab) => {
+          const active = filter === tab.key;
+          const count =
+            tab.key === "active"
+              ? orders.filter((o) => o.status !== "completed").length
+              : orders.filter((o) => o.status === tab.key).length;
+
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => setFilter(tab.key)}
+              className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition ${
+                active
+                  ? "bg-primary text-primary-foreground"
+                  : "border border-border bg-white text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <span>{tab.label}</span>
+              <span className="rounded-full bg-black/10 px-2 py-0.5 text-[10px]">
+                {count}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {visibleOrders.length > 0 ? (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {visibleOrders.map((order) => {
+            const action = nextTransition[order.status];
+
+            return (
+              <article
+                key={order.id}
+                className="flex flex-col justify-between rounded-2xl border border-border bg-white p-5 shadow-xs"
+              >
+                <div>
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="text-lg font-bold tracking-tight text-primary">
+                        Table {order.table_number}
+                      </p>
+                      <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+                        <Clock3 aria-hidden="true" size={12} />
+                        {formatElapsed(order.created_at)}
+                      </p>
+                    </div>
+                    <span
+                      className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold capitalize ${statusColors[order.status]}`}
+                    >
+                      {order.status}
+                    </span>
+                  </div>
+
+                  <ul className="mt-4 divide-y divide-border text-sm">
+                    {order.items.map((item) => (
+                      <li key={item.id} className="flex items-center gap-2 py-2">
+                        <span className="grid size-6 shrink-0 place-items-center rounded-md bg-secondary text-xs font-bold text-primary">
+                          {item.quantity}
+                        </span>
+                        <span className="font-medium">{item.item_name_snapshot}</span>
+                      </li>
+                    ))}
+                  </ul>
+
+                  {order.notes ? (
+                    <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-xs font-medium text-amber-950">
+                      Note: {order.notes}
+                    </p>
+                  ) : null}
+                </div>
+
+                {action ? (
+                  <button
+                    type="button"
+                    disabled={updatingId === order.id}
+                    onClick={() => advanceOrder(order.id, action.next)}
+                    className="mt-5 h-10 w-full rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
+                  >
+                    {updatingId === order.id ? "Updating..." : action.label}
+                  </button>
+                ) : null}
+              </article>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="rounded-2xl border border-dashed border-border bg-white p-12 text-center">
+          <ChefHat
+            aria-hidden="true"
+            size={32}
+            className="mx-auto text-muted-foreground"
+          />
+          <p className="mt-3 font-medium">No orders in this queue</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            New customer orders will appear here automatically in real time.
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}

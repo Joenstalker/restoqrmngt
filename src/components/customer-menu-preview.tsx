@@ -1,10 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import Swal from "sweetalert2";
 import {
   ArrowDown,
   ArrowRight,
+  CheckCircle2,
   ChefHat,
   ChevronDown,
   Clock3,
@@ -13,7 +16,9 @@ import {
   MapPin,
   Minus,
   Plus,
+  QrCode,
   Search,
+  Send,
   ShieldCheck,
   ShoppingBag,
   UtensilsCrossed,
@@ -26,6 +31,8 @@ import type {
   PublicTableSummary,
   RestaurantSettings,
 } from "@/lib/menu/types";
+import type { ActiveGuestSession } from "@/lib/orders/types";
+import { createClient } from "@/lib/supabase/browser";
 
 const pesoFormatter = new Intl.NumberFormat("en-PH", {
   style: "currency",
@@ -39,15 +46,21 @@ export default function CustomerMenuPreview({
   categories,
   items,
   availableTables,
+  activeSession,
 }: {
   settings: RestaurantSettings;
   categories: MenuCategory[];
   items: MenuItem[];
   availableTables: PublicTableSummary[];
+  activeSession: ActiveGuestSession | null;
 }) {
+  const router = useRouter();
   const [activeCategory, setActiveCategory] = useState("All");
   const [search, setSearch] = useState("");
   const [cart, setCart] = useState<Record<string, number>>({});
+  const [orderNotes, setOrderNotes] = useState("");
+  const [submittingOrder, setSubmittingOrder] = useState(false);
+  const submissionIdRef = useRef<string | null>(null);
   const [cartExpanded, setCartExpanded] = useState(false);
   const [loginMenuOpen, setLoginMenuOpen] = useState(false);
   const loginMenuRef = useRef<HTMLDivElement>(null);
@@ -109,6 +122,7 @@ export default function CustomerMenuPreview({
   );
 
   function changeQuantity(itemId: string, change: number) {
+    submissionIdRef.current = null;
     setCart((currentCart) => {
       const nextQuantity = (currentCart[itemId] ?? 0) + change;
       const nextCart = { ...currentCart };
@@ -123,8 +137,72 @@ export default function CustomerMenuPreview({
     });
   }
 
+  async function placeOrder() {
+    if (!activeSession || cartItems.length === 0 || submittingOrder) {
+      return;
+    }
+
+    if (!submissionIdRef.current) {
+      submissionIdRef.current = crypto.randomUUID();
+    }
+
+    setSubmittingOrder(true);
+    const supabase = createClient();
+    const { error } = await supabase.rpc("create_guest_order", {
+      p_session_id: activeSession.sessionId,
+      p_client_submission_id: submissionIdRef.current,
+      p_items: cartItems.map((item) => ({
+        menu_item_id: item.id,
+        quantity: cart[item.id],
+      })),
+      p_notes: orderNotes.trim() || null,
+    });
+    setSubmittingOrder(false);
+
+    if (error) {
+      await Swal.fire({
+        icon: "error",
+        title: "Unable to place order",
+        text: error.message || "Please try again or ask restaurant staff.",
+      });
+      return;
+    }
+
+    submissionIdRef.current = null;
+    setCart({});
+    setOrderNotes("");
+    setCartExpanded(false);
+
+    await Swal.fire({
+      icon: "success",
+      title: `Order sent for Table ${activeSession.tableNumber}`,
+      text: "The kitchen has received your order.",
+      timer: 1600,
+      showConfirmButton: false,
+    });
+    router.push("/table");
+    router.refresh();
+  }
+
   return (
     <main className="min-h-screen overflow-hidden">
+      {activeSession ? (
+        <div className="border-b border-emerald-900/15 bg-[#263d32] px-4 py-2.5 text-center text-xs font-medium text-white">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-3">
+            <span className="inline-flex items-center gap-1.5">
+              <CheckCircle2 aria-hidden="true" size={14} className="text-emerald-300" />
+              Dining at <strong>Table {activeSession.tableNumber}</strong>
+            </span>
+            <Link
+              href="/table"
+              className="underline underline-offset-4 hover:text-emerald-200"
+            >
+              Track my orders
+            </Link>
+          </div>
+        </div>
+      ) : null}
+
       <header className="mx-auto flex w-full max-w-7xl items-center justify-between px-5 py-5 sm:px-8">
         <Link href="/" className="flex items-center gap-3" aria-label={settings.restaurant_name}>
           <span className="grid size-10 place-items-center overflow-hidden rounded-full bg-[#263d32] text-white">
@@ -553,6 +631,43 @@ export default function CustomerMenuPreview({
                   <span>Subtotal</span>
                   <span>{pesoFormatter.format(cartTotal)}</span>
                 </div>
+
+                {activeSession ? (
+                  <div className="mt-5 space-y-4 border-t border-border pt-5">
+                    <label className="block space-y-1.5 text-sm font-medium text-[#263d32]">
+                      <span>Order notes (optional)</span>
+                      <input
+                        type="text"
+                        maxLength={300}
+                        value={orderNotes}
+                        onChange={(event) => setOrderNotes(event.target.value)}
+                        placeholder="Allergies, spice level, extra utensils..."
+                        className="h-10 w-full rounded-xl border border-input bg-white px-3 text-sm font-normal outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      />
+                    </label>
+                    <Button
+                      type="button"
+                      disabled={submittingOrder}
+                      onClick={placeOrder}
+                      className="h-12 w-full rounded-full bg-[#263d32] text-sm font-semibold text-white hover:bg-[#385746]"
+                    >
+                      <Send aria-hidden="true" size={16} />
+                      {submittingOrder
+                        ? "Sending to kitchen..."
+                        : `Place Order · Table ${activeSession.tableNumber}`}
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="mt-5 flex items-start gap-3 rounded-2xl border border-amber-500/30 bg-amber-50/70 p-4 text-sm text-[#263d32]">
+                    <QrCode aria-hidden="true" size={18} className="mt-0.5 shrink-0 text-[#b46b33]" />
+                    <div>
+                      <p className="font-medium">Scan your table QR to place an order</p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        Ask restaurant staff to assign your table and share the session QR code.
+                      </p>
+                    </div>
+                  </div>
+                )}
               </div>
             ) : (
               <p className="mt-5 rounded-2xl bg-[#f5f4ee] px-4 py-6 text-center text-sm text-muted-foreground">
@@ -574,16 +689,29 @@ export default function CustomerMenuPreview({
                 {pesoFormatter.format(cartTotal)}
               </p>
             </div>
-            <Button
-              type="button"
-              className="h-11 rounded-full bg-[#263d32] px-5 text-white hover:bg-[#385746]"
-              onClick={() => setCartExpanded((expanded) => !expanded)}
-              aria-expanded={cartExpanded}
-            >
-              <ShoppingBag aria-hidden="true" />
-              {cartExpanded ? "Hide order" : "View order"}
-              <ArrowRight aria-hidden="true" />
-            </Button>
+            <div className="flex items-center gap-2">
+              {activeSession ? (
+                <Button
+                  type="button"
+                  disabled={submittingOrder}
+                  onClick={placeOrder}
+                  className="h-11 rounded-full bg-[#b46b33] px-5 text-white hover:bg-[#9c5b2a]"
+                >
+                  <Send aria-hidden="true" size={15} />
+                  {submittingOrder ? "Sending..." : "Place Order"}
+                </Button>
+              ) : null}
+              <Button
+                type="button"
+                className="h-11 rounded-full bg-[#263d32] px-5 text-white hover:bg-[#385746]"
+                onClick={() => setCartExpanded((expanded) => !expanded)}
+                aria-expanded={cartExpanded}
+              >
+                <ShoppingBag aria-hidden="true" />
+                {cartExpanded ? "Hide order" : "View order"}
+                <ArrowRight aria-hidden="true" />
+              </Button>
+            </div>
           </div>
         </div>
       )}
