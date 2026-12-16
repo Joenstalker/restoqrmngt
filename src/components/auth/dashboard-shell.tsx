@@ -8,12 +8,17 @@ const navigation: Record<AppRole, { href: string; label: string }[]> = {
     { href: "/admin", label: "Overview" },
     { href: "/staff", label: "Restaurant operations" },
     { href: "/kitchen", label: "Kitchen display" },
+    { href: "/account", label: "My account" },
   ],
   staff: [
     { href: "/staff", label: "Restaurant operations" },
     { href: "/kitchen", label: "Kitchen display" },
+    { href: "/account", label: "My account" },
   ],
-  kitchen: [{ href: "/kitchen", label: "Kitchen display" }],
+  kitchen: [
+    { href: "/kitchen", label: "Kitchen display" },
+    { href: "/account", label: "My account" },
+  ],
 };
 
 export function DashboardShell({
@@ -50,10 +55,30 @@ export function DashboardShell({
       </aside>
       <div className="min-w-0">
         <header className="flex items-center justify-between border-b border-border bg-white px-5 py-4 sm:px-8">
-          <div>
-            <p className="text-sm font-medium">{profile.full_name}</p>
-            <p className="text-xs text-muted-foreground">{profile.email}</p>
-          </div>
+          <Link href="/account" className="flex items-center gap-3 group">
+            <span className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-full border border-border bg-secondary text-xs font-semibold text-primary">
+              {profile.avatar_url ? (
+                <img
+                  src={profile.avatar_url}
+                  alt={profile.full_name}
+                  className="size-full object-cover"
+                />
+              ) : (
+                profile.full_name
+                  .split(" ")
+                  .filter(Boolean)
+                  .slice(0, 2)
+                  .map((part) => part[0]?.toUpperCase())
+                  .join("")
+              )}
+            </span>
+            <span>
+              <p className="text-sm font-medium group-hover:underline">
+                {profile.full_name}
+              </p>
+              <p className="text-xs text-muted-foreground">{profile.email}</p>
+            </span>
+          </Link>
           <LogoutButton />
         </header>
         <main className="mx-auto w-full max-w-7xl p-5 sm:p-8">{children}</main>

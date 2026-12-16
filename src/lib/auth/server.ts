@@ -11,6 +11,9 @@ const profileSchema = z.object({
   email: z.string().email(),
   role: z.enum(["admin", "staff", "kitchen"]),
   is_active: z.boolean(),
+  phone: z.string().nullable().optional().default(null),
+  bio: z.string().nullable().optional().default(null),
+  avatar_path: z.string().nullable().optional().default(null),
 });
 
 const unauthenticatedClaimErrors = new Set([
@@ -40,7 +43,7 @@ export async function getStaffProfile(): Promise<UserProfile | null> {
   const supabase = await createClient();
   const { data: profile, error } = await supabase
     .from("user_profiles")
-    .select("id, full_name, email, role, is_active")
+    .select("id, full_name, email, role, is_active, phone, bio, avatar_path")
     .eq("id", subject)
     .maybeSingle();
 
@@ -54,7 +57,18 @@ export async function getStaffProfile(): Promise<UserProfile | null> {
     return null;
   }
 
-  return parsedProfile.data;
+  let avatarUrl: string | null = null;
+  if (parsedProfile.data.avatar_path) {
+    const { data: signed } = await supabase.storage
+      .from("profile-avatars")
+      .createSignedUrl(parsedProfile.data.avatar_path, 3600);
+    avatarUrl = signed?.signedUrl ?? null;
+  }
+
+  return {
+    ...parsedProfile.data,
+    avatar_url: avatarUrl,
+  };
 }
 
 export async function requireStaffRole(

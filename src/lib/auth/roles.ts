@@ -8,6 +8,10 @@ export type UserProfile = {
   email: string;
   role: AppRole;
   is_active: boolean;
+  phone: string | null;
+  bio: string | null;
+  avatar_path: string | null;
+  avatar_url: string | null;
 };
 
 export const roleHomes: Record<AppRole, string> = {

@@ -1,5 +1,6 @@
 "use client";
 
+import { Eye, User, X } from "lucide-react";
 import { useState } from "react";
 import Swal from "sweetalert2";
 import { z } from "zod";
@@ -8,12 +9,19 @@ import { createClient } from "@/lib/supabase/browser";
 
 const roleSchema = z.enum(appRoles);
 
-export function StaffManager({ profiles }: { profiles: UserProfile[] }) {
+type AdminStaffProfile = UserProfile & {
+  created_at?: string;
+};
+
+export function StaffManager({ profiles }: { profiles: AdminStaffProfile[] }) {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<AppRole>("staff");
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [inviting, setInviting] = useState(false);
+  const [selectedProfile, setSelectedProfile] = useState<AdminStaffProfile | null>(
+    null,
+  );
 
   async function invokeFunction(body: Record<string, string>) {
     const supabase = createClient();
@@ -157,21 +165,40 @@ export function StaffManager({ profiles }: { profiles: UserProfile[] }) {
       </form>
 
       <div className="overflow-hidden rounded-xl border border-border bg-white">
-        <div className="grid grid-cols-2 gap-3 border-b border-border px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground sm:grid-cols-[1fr_130px_130px_110px]">
+        <div className="grid grid-cols-2 gap-3 border-b border-border px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground sm:grid-cols-[1fr_130px_100px_190px]">
           <span className="col-span-2 sm:col-span-1">Employee</span>
           <span className="hidden sm:block">Role</span>
           <span>Status</span>
-          <span>Access</span>
+          <span>Actions</span>
         </div>
         {profiles.map((profile) => (
           <div
-            className="grid grid-cols-2 items-center gap-3 border-b border-border px-4 py-3 last:border-0 sm:grid-cols-[1fr_130px_130px_110px]"
+            className="grid grid-cols-2 items-center gap-3 border-b border-border px-4 py-3 last:border-0 sm:grid-cols-[1fr_130px_100px_190px]"
             key={profile.id}
           >
-            <div className="col-span-2 min-w-0 sm:col-span-1">
-              <p className="truncate text-sm font-medium">{profile.full_name}</p>
-              <p className="truncate text-xs text-muted-foreground">{profile.email}</p>
-            </div>
+            <button
+              type="button"
+              onClick={() => setSelectedProfile(profile)}
+              className="col-span-2 flex min-w-0 items-center gap-3 text-left sm:col-span-1 group"
+            >
+              <span className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-full border border-border bg-secondary text-xs font-semibold text-primary">
+                {profile.avatar_url ? (
+                  <img
+                    src={profile.avatar_url}
+                    alt={profile.full_name}
+                    className="size-full object-cover"
+                  />
+                ) : (
+                  <User aria-hidden="true" size={16} className="text-muted-foreground" />
+                )}
+              </span>
+              <span className="min-w-0">
+                <p className="truncate text-sm font-medium group-hover:underline">
+                  {profile.full_name}
+                </p>
+                <p className="truncate text-xs text-muted-foreground">{profile.email}</p>
+              </span>
+            </button>
             <label className="sr-only" htmlFor={`role-${profile.id}`}>
               Role for {profile.full_name}
             </label>
@@ -196,14 +223,24 @@ export function StaffManager({ profiles }: { profiles: UserProfile[] }) {
             <span className="text-xs text-muted-foreground">
               {profile.is_active ? "Active" : "Inactive"}
             </span>
-            <button
-              className="rounded-lg border border-border px-2.5 py-2 text-xs font-medium hover:bg-secondary disabled:opacity-60"
-              disabled={pendingId === profile.id}
-              onClick={() => toggleActive(profile)}
-              type="button"
-            >
-              {profile.is_active ? "Deactivate" : "Activate"}
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                className="inline-flex items-center gap-1 rounded-lg border border-border px-2.5 py-2 text-xs font-medium hover:bg-secondary"
+                onClick={() => setSelectedProfile(profile)}
+                type="button"
+              >
+                <Eye aria-hidden="true" size={13} />
+                View
+              </button>
+              <button
+                className="rounded-lg border border-border px-2.5 py-2 text-xs font-medium hover:bg-secondary disabled:opacity-60"
+                disabled={pendingId === profile.id}
+                onClick={() => toggleActive(profile)}
+                type="button"
+              >
+                {profile.is_active ? "Deactivate" : "Activate"}
+              </button>
+            </div>
           </div>
         ))}
         {profiles.length === 0 ? (
@@ -212,6 +249,78 @@ export function StaffManager({ profiles }: { profiles: UserProfile[] }) {
           </p>
         ) : null}
       </div>
+
+      {selectedProfile ? (
+        <div
+          className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Profile for ${selectedProfile.full_name}`}
+        >
+          <div className="w-full max-w-md rounded-2xl border border-border bg-white p-6 shadow-xl">
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex items-center gap-4">
+                <div className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-full border border-border bg-secondary">
+                  {selectedProfile.avatar_url ? (
+                    <img
+                      src={selectedProfile.avatar_url}
+                      alt={selectedProfile.full_name}
+                      className="size-full object-cover"
+                    />
+                  ) : (
+                    <User aria-hidden="true" size={28} className="text-muted-foreground" />
+                  )}
+                </div>
+                <div>
+                  <h2 className="text-lg font-semibold">{selectedProfile.full_name}</h2>
+                  <p className="text-sm text-muted-foreground">{selectedProfile.email}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedProfile(null)}
+                aria-label="Close profile details"
+                className="grid size-8 place-items-center rounded-full hover:bg-secondary"
+              >
+                <X aria-hidden="true" size={18} />
+              </button>
+            </div>
+
+            <dl className="mt-6 space-y-3 border-t border-border pt-4 text-sm">
+              <div className="flex justify-between gap-4">
+                <dt className="text-muted-foreground">Role</dt>
+                <dd className="font-medium capitalize">{selectedProfile.role}</dd>
+              </div>
+              <div className="flex justify-between gap-4">
+                <dt className="text-muted-foreground">Status</dt>
+                <dd className="font-medium">
+                  {selectedProfile.is_active ? "Active" : "Inactive"}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-4">
+                <dt className="text-muted-foreground">Phone</dt>
+                <dd className="font-medium">
+                  {selectedProfile.phone || "Not provided"}
+                </dd>
+              </div>
+              {selectedProfile.created_at ? (
+                <div className="flex justify-between gap-4">
+                  <dt className="text-muted-foreground">Added</dt>
+                  <dd className="font-medium">
+                    {new Date(selectedProfile.created_at).toLocaleDateString()}
+                  </dd>
+                </div>
+              ) : null}
+              <div className="space-y-1 pt-2">
+                <dt className="text-muted-foreground">Bio / Notes</dt>
+                <dd className="rounded-lg bg-secondary/60 p-3 text-sm leading-relaxed">
+                  {selectedProfile.bio || "No bio or notes added yet."}
+                </dd>
+              </div>
+            </dl>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
