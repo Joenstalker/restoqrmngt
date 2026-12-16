@@ -27,10 +27,27 @@ export function StaffManager({ profiles }: { profiles: AdminStaffProfile[] }) {
     const supabase = createClient();
     const { error } = await supabase.functions.invoke("manage-staff", { body });
     if (error) {
+      let detail = "Check your connection and administrator permissions, then try again.";
+      const context = (error as { context?: Response }).context;
+      if (context && typeof context.json === "function") {
+        try {
+          const payload = (await context.clone().json()) as { error?: string };
+          if (payload?.error) {
+            detail = payload.error;
+          }
+        } catch {
+          if (error.message) {
+            detail = error.message;
+          }
+        }
+      } else if (error.message) {
+        detail = error.message;
+      }
+
       await Swal.fire({
         icon: "error",
         title: "Unable to update staff access",
-        text: "Check your connection and administrator permissions, then try again.",
+        text: detail,
       });
       return false;
     }
