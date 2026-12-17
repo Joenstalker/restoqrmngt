@@ -7,11 +7,11 @@ import Swal from "sweetalert2";
 import {
   ArrowDown,
   ArrowRight,
+  Camera,
   CheckCircle2,
   ChefHat,
   ChevronDown,
   Clock3,
-  Compass,
   ConciergeBell,
   LogIn,
   Mail,
@@ -27,8 +27,11 @@ import {
   UtensilsCrossed,
   X,
 } from "lucide-react";
+import { DiningStepper } from "@/components/customer/dining-stepper";
 import { FeaturedMenuCarousel } from "@/components/customer/featured-menu-carousel";
+import { LiveFloorPlan } from "@/components/customer/live-floor-plan";
 import { MenuItemModal } from "@/components/customer/menu-item-modal";
+import { QrScannerModal } from "@/components/customer/qr-scanner-modal";
 import { SiteFooter } from "@/components/system/site-footer";
 import { Button } from "@/components/ui/button";
 import type {
@@ -78,6 +81,7 @@ export default function CustomerMenuPreview({
   const submissionIdRef = useRef<string | null>(null);
   const [cartExpanded, setCartExpanded] = useState(false);
   const [hoursOpen, setHoursOpen] = useState(false);
+  const [qrOpen, setQrOpen] = useState(false);
   const [selectedItem, setSelectedItem] = useState<MenuItem | null>(null);
   const [openStatus, setOpenStatus] = useState<RestaurantOpenStatus | null>(null);
   const [loginMenuOpen, setLoginMenuOpen] = useState(false);
@@ -95,6 +99,11 @@ export default function CustomerMenuPreview({
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "categories" },
+        () => router.refresh(),
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "restaurant_tables" },
         () => router.refresh(),
       )
       .on(
@@ -166,8 +175,6 @@ export default function CustomerMenuPreview({
       return matchesCategory && matchesSearch;
     });
   }, [items, activeCategory, search]);
-
-  const featuredItem = items.find((item) => Boolean(item.image_url)) ?? items[0] ?? null;
 
   const cartItems = items.filter((item) => (cart[item.id] ?? 0) > 0);
   const cartCount = Object.values(cart).reduce((total, quantity) => total + quantity, 0);
@@ -269,22 +276,22 @@ export default function CustomerMenuPreview({
   }
 
   return (
-    <main className="flex min-h-screen flex-col overflow-hidden">
+    <main className="font-bento flex min-h-screen flex-col overflow-x-clip bg-[#FAF9F6] text-[#1C1917]">
       {settings.announcement_text ? (
-        <div className="border-b border-[#b46b33]/20 bg-[#f6ebd9] px-4 py-2 text-center text-xs font-medium text-[#5c3515]">
+        <div className="border-b border-[#D97706]/20 bg-[#FEF3C7]/70 px-4 py-2 text-center text-xs font-medium text-[#92400E]">
           {settings.announcement_text}
         </div>
       ) : null}
       {activeSession ? (
-        <div className="border-b border-emerald-900/15 bg-[#263d32] px-4 py-2.5 text-center text-xs font-medium text-white">
+        <div className="border-b border-[#16A34A]/20 bg-[#1C1917] px-4 py-2 text-center text-xs font-medium text-white">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-3">
             <span className="inline-flex items-center gap-1.5">
-              <CheckCircle2 aria-hidden="true" size={14} className="text-emerald-300" />
+              <CheckCircle2 aria-hidden="true" size={14} className="text-[#4ADE80]" />
               Dining at <strong>Table {activeSession.tableNumber}</strong>
             </span>
             <Link
               href="/table"
-              className="underline underline-offset-4 hover:text-emerald-200"
+              className="underline underline-offset-4 hover:text-[#FDE68A]"
             >
               Track my orders
             </Link>
@@ -292,67 +299,71 @@ export default function CustomerMenuPreview({
         </div>
       ) : null}
 
-      <header className="mx-auto flex w-full max-w-7xl items-center justify-between px-5 py-5 sm:px-8">
-        <Link href="/" className="flex items-center gap-3" aria-label={settings.restaurant_name}>
-          <span
-            className={`grid size-12 shrink-0 place-items-center overflow-hidden rounded-2xl sm:size-14 ${
-              settings.logo_url
-                ? "border border-[#263d32]/15 bg-white p-1 shadow-sm"
-                : "bg-[#263d32] text-white"
-            }`}
-          >
-            {settings.logo_url ? (
-              <img
-                src={settings.logo_url}
-                alt={settings.restaurant_name}
-                className="size-full object-contain"
-              />
-            ) : (
-              <UtensilsCrossed aria-hidden="true" size={20} />
-            )}
-          </span>
-          <span>
-            <span className="block text-base font-bold tracking-tight text-[#263d32] sm:text-lg">
-              {settings.restaurant_name}
-            </span>
-            <span className="block text-xs text-muted-foreground">Digital menu</span>
-          </span>
-        </Link>
-
-        <nav className="hidden items-center gap-8 text-sm text-muted-foreground sm:flex">
-          <FeaturedMenuCarousel items={items} onSelectItem={setSelectedItem} />
-
-      {settings.customer_guide_enabled &&
-          settings.customer_guide_steps.length > 0 ? (
-            <a className="transition-colors hover:text-foreground" href="#guide">
-              How to order
-            </a>
-          ) : null}
-          <a className="transition-colors hover:text-foreground" href="#tables">
-            Table availability
-          </a>
-          <a className="transition-colors hover:text-foreground" href="#menu">
-            Menu
-          </a>
-        </nav>
-
-        <div className="flex items-center gap-2.5">
-          <div className="relative" ref={loginMenuRef}>
-            <button
-              type="button"
-              onClick={() => setLoginMenuOpen((open) => !open)}
-              aria-expanded={loginMenuOpen}
-              aria-haspopup="menu"
-              className="inline-flex h-10 items-center gap-2 rounded-full border border-border bg-white px-4 text-sm font-medium text-[#263d32] transition-colors hover:bg-secondary"
+      <header className="sticky top-0 z-30 border-b border-[#EAE6DF] bg-[#FAF9F6]/85 backdrop-blur-md">
+        <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6 lg:px-8">
+          <Link href="/" className="flex items-center gap-3" aria-label={settings.restaurant_name}>
+            <span
+              className={`grid size-11 shrink-0 place-items-center overflow-hidden rounded-2xl sm:size-12 ${
+                settings.logo_url
+                  ? "border border-[#EAE6DF] bg-white p-1 shadow-xs"
+                  : "bg-[#1C1917] text-white"
+              }`}
             >
-              <LogIn aria-hidden="true" size={16} />
-              <span>Login</span>
-              <ChevronDown
-                aria-hidden="true"
-                size={14}
-                className={`transition-transform ${loginMenuOpen ? "rotate-180" : ""}`}
-              />
-            </button>
+              {settings.logo_url ? (
+                <img
+                  src={settings.logo_url}
+                  alt={settings.restaurant_name}
+                  className="size-full object-contain"
+                />
+              ) : (
+                <UtensilsCrossed aria-hidden="true" size={19} />
+              )}
+            </span>
+            <span className="min-w-0">
+              <span className="block truncate text-base font-bold tracking-[-0.02em] text-[#1C1917] sm:text-lg">
+                {settings.restaurant_name}
+              </span>
+              <span className="block text-[11px] font-medium text-[#57534E]">
+                Digital menu
+              </span>
+            </span>
+          </Link>
+
+          <nav className="hidden items-center gap-7 text-sm font-medium text-[#57534E] md:flex">
+            <a className="transition-colors hover:text-[#1C1917]" href="#menu">
+              Menu
+            </a>
+            <a className="transition-colors hover:text-[#1C1917]" href="#tables">
+              Tables
+            </a>
+            {settings.customer_guide_enabled &&
+            settings.customer_guide_steps.length > 0 ? (
+              <a className="transition-colors hover:text-[#1C1917]" href="#guide">
+                How it Works
+              </a>
+            ) : null}
+            <a className="transition-colors hover:text-[#1C1917]" href="#about">
+              About
+            </a>
+          </nav>
+
+          <div className="flex items-center gap-2">
+            <div className="relative" ref={loginMenuRef}>
+              <button
+                type="button"
+                onClick={() => setLoginMenuOpen((open) => !open)}
+                aria-expanded={loginMenuOpen}
+                aria-haspopup="menu"
+                className="tactile-press inline-flex h-10 items-center gap-1.5 rounded-full border border-[#EAE6DF] bg-white px-3.5 text-xs font-semibold text-[#1C1917] transition-colors hover:bg-[#FAF9F6] sm:px-4 sm:text-sm"
+              >
+                <LogIn aria-hidden="true" size={15} />
+                <span className="hidden sm:inline">Login</span>
+                <ChevronDown
+                  aria-hidden="true"
+                  size={13}
+                  className={`transition-transform ${loginMenuOpen ? "rotate-180" : ""}`}
+                />
+              </button>
 
             {loginMenuOpen && (
               <div
@@ -428,270 +439,178 @@ export default function CustomerMenuPreview({
           </div>
 
           <a
-            className="inline-flex h-10 items-center gap-2 rounded-full border border-border bg-white px-4 text-sm font-medium transition-colors hover:bg-secondary"
+            className="tactile-press inline-flex h-10 items-center gap-2 rounded-full border border-[#EAE6DF] bg-white px-3.5 text-xs font-semibold text-[#1C1917] transition-colors hover:bg-[#FAF9F6] sm:px-4 sm:text-sm"
             href="#menu"
             aria-label={`View menu and cart, ${cartCount} items in cart`}
           >
-            <ShoppingBag aria-hidden="true" size={16} />
-            <span className="hidden sm:inline">Your order</span>
-            <span className="grid size-5 place-items-center rounded-full bg-[#263d32] text-[11px] text-white">
+            <ShoppingBag aria-hidden="true" size={15} className="text-[#D97706]" />
+            <span>Your order</span>
+            <span
+              key={cartCount}
+              className="animate-badge-pop grid min-w-5 place-items-center rounded-full bg-[#1C1917] px-1.5 py-0.5 text-[11px] font-bold text-white"
+            >
               {cartCount}
             </span>
           </a>
         </div>
+        </div>
       </header>
 
-      <section className="mx-auto grid w-full max-w-7xl gap-10 px-5 pb-14 pt-8 sm:px-8 md:grid-cols-[1.2fr_0.8fr] md:items-center md:gap-16 md:pb-20 md:pt-12">
-        <div>
-          <div className="mb-5 flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setHoursOpen((open) => !open)}
-              aria-expanded={hoursOpen}
-              className="inline-flex items-center gap-2 rounded-full border border-[#263d32]/15 bg-white/85 px-3.5 py-1.5 text-xs font-medium text-[#263d32] transition-colors hover:bg-white"
-            >
-              <span
-                className={`size-2 rounded-full ${
-                  openStatus
-                    ? openStatus.isOpen
-                      ? "bg-emerald-600"
-                      : "bg-amber-600"
-                    : "bg-[#d78a42]"
-                }`}
-              />
+      {/* Asymmetric Bento Hero Grid */}
+      <section className="mx-auto grid w-full max-w-7xl gap-5 px-4 pt-6 pb-6 sm:px-6 lg:grid-cols-[1.12fr_0.88fr] lg:items-stretch lg:px-8 lg:pt-8">
+        {/* Left Bento Card: Main Hero */}
+        <div
+          id="about"
+          className="flex flex-col justify-between rounded-3xl border border-[#EAE6DF] bg-white p-6 shadow-[0_8px_30px_-24px_rgba(28,25,23,0.22)] sm:p-8"
+        >
+          <div>
+            <div className="mb-5 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setHoursOpen((open) => !open)}
+                aria-expanded={hoursOpen}
+                className="tactile-press inline-flex items-center gap-2 rounded-full border border-[#EAE6DF] bg-[#FAF9F6] px-3.5 py-1.5 text-xs font-medium text-[#1C1917] transition-colors hover:border-[#D97706]/40"
+              >
+                <span className="relative flex size-2">
+                  {openStatus?.isOpen ? (
+                    <span
+                      aria-hidden="true"
+                      className="animate-bento-pulse-ring absolute inline-flex size-full rounded-full bg-[#16A34A]"
+                    />
+                  ) : null}
+                  <span
+                    className={`relative inline-flex size-2 rounded-full ${
+                      openStatus
+                        ? openStatus.isOpen
+                          ? "bg-[#16A34A]"
+                          : "bg-[#D97706]"
+                        : "bg-[#16A34A]"
+                    }`}
+                  />
+                </span>
+                {openStatus ? (
+                  <>
+                    <span className="font-semibold">{openStatus.statusLabel}</span>
+                    <span className="text-[#57534E]">
+                      · {openStatus.detailLabel}
+                    </span>
+                  </>
+                ) : (
+                  <span>{settings.operating_hours}</span>
+                )}
+                <ChevronDown
+                  aria-hidden="true"
+                  size={13}
+                  className={`text-[#57534E] transition-transform ${
+                    hoursOpen ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
               {openStatus ? (
-                <>
-                  <span className="font-semibold">{openStatus.statusLabel}</span>
-                  <span className="text-muted-foreground">
-                    · {openStatus.detailLabel}
-                  </span>
-                </>
-              ) : (
-                <span>{settings.operating_hours}</span>
-              )}
-              <ChevronDown
-                aria-hidden="true"
-                size={13}
-                className={`text-muted-foreground transition-transform ${
-                  hoursOpen ? "rotate-180" : ""
-                }`}
-              />
-            </button>
-            {openStatus ? (
-              <span className="text-xs text-muted-foreground">
-                {settings.operating_hours}
-              </span>
+                <span className="text-xs text-[#57534E]">
+                  {settings.operating_hours}
+                </span>
+              ) : null}
+            </div>
+
+            {hoursOpen ? (
+              <div className="mb-6 max-w-md rounded-2xl border border-[#EAE6DF] bg-[#FAF9F6] p-4">
+                <p className="text-[11px] font-semibold tracking-wider text-[#D97706] uppercase">
+                  Opening days &amp; hours
+                </p>
+                <ul className="mt-2 divide-y divide-[#EAE6DF] text-xs">
+                  {DAY_ORDER.map((day) => {
+                    const entry = settings.weekly_schedule[day];
+                    const isToday = openStatus?.todayKey === day;
+                    return (
+                      <li
+                        key={day}
+                        className={`flex items-center justify-between py-1.5 ${
+                          isToday ? "font-semibold text-[#1C1917]" : "text-[#57534E]"
+                        }`}
+                      >
+                        <span>
+                          {DAY_LABELS[day].full}
+                          {isToday ? " (Today)" : ""}
+                        </span>
+                        <span>
+                          {entry.is_open
+                            ? `${formatTime12h(entry.open_time)} – ${formatTime12h(entry.close_time)}`
+                            : "Closed"}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
             ) : null}
+
+            <h1 className="max-w-xl text-4xl leading-[1.06] font-extrabold tracking-[-0.02em] text-[#1C1917] sm:text-5xl lg:text-[3.35rem]">
+              {settings.tagline}
+            </h1>
+            <p className="mt-4 max-w-lg text-sm leading-6 text-[#57534E] sm:text-base sm:leading-7">
+              {settings.hero_description}
+            </p>
+
+            <div className="mt-6 flex flex-wrap items-center gap-3">
+              <a
+                className="tactile-press inline-flex h-11 items-center gap-2 rounded-full bg-[#1C1917] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#292524]"
+                href="#menu"
+              >
+                Explore Menu
+                <ArrowDown aria-hidden="true" size={16} />
+              </a>
+              <button
+                type="button"
+                onClick={() => setQrOpen(true)}
+                className="tactile-press inline-flex h-11 items-center gap-2 rounded-full border border-[#EAE6DF] bg-white px-5 text-sm font-semibold text-[#1C1917] transition-colors hover:bg-[#FAF9F6]"
+              >
+                <Camera aria-hidden="true" size={16} className="text-[#D97706]" />
+                Scan Table QR
+              </button>
+            </div>
           </div>
 
-          {hoursOpen ? (
-            <div className="mb-6 max-w-md rounded-2xl border border-[#263d32]/12 bg-white p-4 shadow-sm">
-              <p className="text-xs font-semibold tracking-wider text-[#b46b33] uppercase">
-                Opening days &amp; hours
-              </p>
-              <ul className="mt-2.5 divide-y divide-border text-xs">
-                {DAY_ORDER.map((day) => {
-                  const entry = settings.weekly_schedule[day];
-                  const isToday = openStatus?.todayKey === day;
-                  return (
-                    <li
-                      key={day}
-                      className={`flex items-center justify-between py-1.5 ${
-                        isToday ? "font-semibold text-[#263d32]" : "text-muted-foreground"
-                      }`}
-                    >
-                      <span>
-                        {DAY_LABELS[day].full}
-                        {isToday ? " (Today)" : ""}
-                      </span>
-                      <span>
-                        {entry.is_open
-                          ? `${formatTime12h(entry.open_time)} – ${formatTime12h(entry.close_time)}`
-                          : "Closed"}
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ) : null}
-
-          <h1 className="max-w-2xl text-5xl leading-[1.05] font-semibold tracking-[-0.055em] text-[#263d32] sm:text-6xl lg:text-7xl">
-            {settings.tagline}
-          </h1>
-          <p className="mt-6 max-w-lg text-base leading-7 text-muted-foreground sm:text-lg">
-            {settings.hero_description}
-          </p>
-          <div className="mt-8 flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
-            <span className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2.5">
-              <MapPin aria-hidden="true" size={16} className="text-[#b46b33]" />
+          <div className="mt-6 flex flex-wrap items-center gap-2.5 border-t border-[#EAE6DF] pt-5 text-xs text-[#57534E]">
+            <a
+              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(settings.address)}`}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#EAE6DF] bg-[#FAF9F6] px-3 py-1.5 font-medium text-[#1C1917] transition-colors hover:border-[#D97706]/50"
+            >
+              <MapPin aria-hidden="true" size={13} className="text-[#D97706]" />
               {settings.address}
-            </span>
-            <span className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2.5">
-              <Clock3 aria-hidden="true" size={16} className="text-[#b46b33]" />
-              {availableTables.length}{" "}
-              {availableTables.length === 1 ? "table" : "tables"} available
-            </span>
+            </a>
             {settings.contact_phone ? (
               <a
                 href={`tel:${settings.contact_phone}`}
-                className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2.5 transition-colors hover:text-[#263d32]"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#EAE6DF] bg-[#FAF9F6] px-3 py-1.5 transition-colors hover:text-[#1C1917]"
               >
-                <Phone aria-hidden="true" size={15} className="text-[#b46b33]" />
+                <Phone aria-hidden="true" size={13} className="text-[#D97706]" />
                 {settings.contact_phone}
               </a>
             ) : null}
             {settings.contact_email ? (
               <a
                 href={`mailto:${settings.contact_email}`}
-                className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2.5 transition-colors hover:text-[#263d32]"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#EAE6DF] bg-[#FAF9F6] px-3 py-1.5 transition-colors hover:text-[#1C1917]"
               >
-                <Mail aria-hidden="true" size={15} className="text-[#b46b33]" />
+                <Mail aria-hidden="true" size={13} className="text-[#D97706]" />
                 {settings.contact_email}
               </a>
             ) : null}
           </div>
-          <div className="mt-8 flex flex-wrap items-center gap-3">
-            <a
-              className="inline-flex h-11 items-center gap-2 rounded-full bg-[#263d32] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#385746]"
-              href="#menu"
-            >
-              Explore Our Menu
-              <ArrowDown aria-hidden="true" size={16} />
-            </a>
-            <a
-              className="inline-flex h-11 items-center gap-2 rounded-full border border-[#263d32]/20 bg-white px-5 text-sm font-semibold text-[#263d32] transition-colors hover:bg-secondary"
-              href={
-                settings.customer_guide_enabled &&
-                settings.customer_guide_steps.length > 0
-                  ? "#guide"
-                  : "#tables"
-              }
-            >
-              About Our Restaurant
-            </a>
-          </div>
         </div>
 
-        <div className="relative mx-auto w-full max-w-md">
-          <div className="absolute -right-4 -top-5 size-24 rounded-full bg-[#e6b77c]/40 blur-2xl" />
-          <div className="absolute -bottom-5 -left-4 size-28 rounded-full bg-[#a7b49b]/50 blur-2xl" />
-          <div className="relative overflow-hidden rounded-[2rem] bg-[#e9e5d8] p-5 shadow-[0_24px_70px_-35px_rgba(38,61,50,0.5)] sm:p-7">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold tracking-[0.16em] text-[#526557] uppercase">
-                {featuredItem ? featuredItem.category_name : "Chef's kitchen"}
-              </span>
-              <span className="rounded-full bg-white/80 px-3 py-1 text-[11px] font-medium text-[#526557]">
-                {featuredItem ? pesoFormatter.format(featuredItem.price) : "Dine-in"}
-              </span>
-            </div>
-            <div className="relative mt-5 grid aspect-[1.1] place-items-center overflow-hidden rounded-[1.5rem] bg-[radial-gradient(ellipse_at_50%_45%,#fff5dc_0%,#d8c28e_48%,#71836a_100%)]">
-              {featuredItem?.image_url ? (
-                <img
-                  src={featuredItem.image_url}
-                  alt={featuredItem.name}
-                  className="size-full object-cover"
-                />
-              ) : settings.logo_url ? (
-                <div className="grid size-40 place-items-center overflow-hidden rounded-3xl border border-[#263d32]/10 bg-white p-3.5 shadow-[0_14px_35px_-12px_rgba(38,61,50,0.35)] sm:size-48">
-                  <img
-                    src={settings.logo_url}
-                    alt={settings.restaurant_name}
-                    className="size-full object-contain"
-                  />
-                </div>
-              ) : (
-                <UtensilsCrossed
-                  aria-hidden="true"
-                  size={48}
-                  className="text-[#263d32]/70"
-                />
-              )}
-            </div>
-            <div className="flex items-end justify-between gap-4 pt-5">
-              <div>
-                <p className="font-serif text-2xl text-[#263d32]">
-                  {featuredItem ? featuredItem.name : "A seat at the table"}
-                </p>
-                <p className="mt-1 text-sm text-[#667366]">
-                  {featuredItem?.description || "Browse, choose, and enjoy."}
-                </p>
-              </div>
-              <a
-                href="#menu"
-                aria-label="Jump to menu"
-                className="grid size-11 shrink-0 place-items-center rounded-full bg-[#263d32] text-white"
-              >
-                <ArrowRight aria-hidden="true" size={18} />
-              </a>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section
-        id="tables"
-        className="border-y border-[#263d32]/10 bg-[#efeee6] px-5 py-7 sm:px-8"
-      >
-        <div className="mx-auto flex max-w-7xl flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-sm font-semibold text-[#263d32]">Table availability</p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {availableTables.length > 0
-                ? "Currently open tables ready for staff seating:"
-                : "All tables are currently occupied or being cleaned."}
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {availableTables.map((table) => (
-              <span
-                key={table.id}
-                className="inline-flex items-center gap-2 rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-[#263d32]"
-              >
-                <span className="size-2 rounded-full bg-emerald-600" />
-                Table {table.table_number}
-              </span>
-            ))}
-          </div>
-        </div>
+        {/* Right Bento Card: Interactive Live Floor Plan */}
+        <LiveFloorPlan tables={availableTables} address={settings.address} />
       </section>
 
       <FeaturedMenuCarousel items={items} onSelectItem={setSelectedItem} />
 
       {settings.customer_guide_enabled &&
       settings.customer_guide_steps.length > 0 ? (
-        <section
-          id="guide"
-          className="mx-auto w-full max-w-7xl px-5 py-12 sm:px-8"
-        >
-          <div className="flex items-center gap-2 text-xs font-semibold tracking-[0.18em] text-[#b46b33] uppercase">
-            <Compass aria-hidden="true" size={14} />
-            Customer guide
-          </div>
-          <h2 className="mt-2 text-2xl font-semibold tracking-tight text-[#263d32] sm:text-3xl">
-            How to dine &amp; order
-          </h2>
-          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {settings.customer_guide_steps.map((step, index) => (
-              <div
-                key={`${index}-${step.title}`}
-                className="rounded-2xl border border-[#263d32]/10 bg-white p-5"
-              >
-                <span className="grid size-8 place-items-center rounded-full bg-[#263d32] text-xs font-semibold text-white">
-                  {index + 1}
-                </span>
-                <h3 className="mt-4 font-semibold text-[#263d32]">
-                  {step.title}
-                </h3>
-                {step.description ? (
-                  <p className="mt-1.5 text-sm leading-6 text-muted-foreground">
-                    {step.description}
-                  </p>
-                ) : null}
-              </div>
-            ))}
-          </div>
-        </section>
+        <DiningStepper steps={settings.customer_guide_steps} />
       ) : null}
 
       <section
@@ -738,10 +657,10 @@ export default function CustomerMenuPreview({
                 type="button"
                 onClick={() => setActiveCategory(category)}
                 aria-pressed={isActive}
-                className={`shrink-0 rounded-full px-5 py-2.5 text-sm font-medium transition-colors ${
+                className={`tactile-press shrink-0 rounded-full px-5 py-2 text-sm font-semibold transition-colors ${
                   isActive
-                    ? "bg-[#263d32] text-white"
-                    : "border border-border bg-white text-muted-foreground hover:text-foreground"
+                    ? "bg-[#D97706] text-white shadow-xs"
+                    : "border border-[#EAE6DF] bg-white text-[#57534E] hover:border-[#D97706]/40 hover:text-[#1C1917]"
                 }`}
               >
                 {category}
@@ -862,7 +781,7 @@ export default function CustomerMenuPreview({
                 return (
                   <article
                     key={item.id}
-                    className="group flex flex-col overflow-hidden rounded-3xl border border-[#263d32]/[0.08] bg-white p-3.5 shadow-[0_10px_35px_-28px_rgba(38,61,50,0.45)] transition-transform hover:-translate-y-0.5"
+                    className="bento-card-lift group flex flex-col overflow-hidden rounded-3xl border border-[#EAE6DF] bg-white p-3.5 shadow-[0_8px_28px_-22px_rgba(28,25,23,0.28)]"
                   >
                     <button
                       type="button"
@@ -965,13 +884,19 @@ export default function CustomerMenuPreview({
             </div>
           </>
         ) : (
-          <div className="mt-6 rounded-3xl border border-dashed border-border bg-white/70 px-6 py-14 text-center">
-            <Search aria-hidden="true" className="mx-auto text-muted-foreground" />
-            <p className="mt-3 font-medium text-[#263d32]">No dishes found</p>
-            <p className="mt-1 text-sm text-muted-foreground">
+          <div className="mt-6 rounded-3xl border border-[#EAE6DF] bg-white px-6 py-12 text-center shadow-[0_8px_30px_-24px_rgba(28,25,23,0.18)]">
+            <div className="mx-auto grid size-12 place-items-center rounded-2xl bg-[#FAF9F6] text-[#D97706]">
+              <UtensilsCrossed aria-hidden="true" size={22} />
+            </div>
+            <p className="mt-3 text-base font-semibold text-[#1C1917]">
               {items.length === 0
-                ? "Menu items added by the restaurant administrator will appear here."
-                : "Try another search or category."}
+                ? "Kitchen is prepping today's fresh menu"
+                : "No matching dishes found"}
+            </p>
+            <p className="mx-auto mt-1.5 max-w-md text-sm text-[#57534E]">
+              {items.length === 0
+                ? "Check back shortly or ask our staff for today's daily specials."
+                : "Try another search term or switch to a different category above."}
             </p>
           </div>
         )}
@@ -1241,6 +1166,21 @@ export default function CustomerMenuPreview({
           </div>
         </div>
       ) : null}
+
+      {/* Mobile Floating Action Button (FAB) for one-tap QR scanning */}
+      <button
+        type="button"
+        onClick={() => setQrOpen(true)}
+        aria-label="Scan Table QR"
+        className={`tactile-press fixed right-4 z-30 inline-flex h-11 items-center gap-2 rounded-full bg-[#1C1917] px-4 text-xs font-semibold text-white shadow-[0_12px_28px_-8px_rgba(28,25,23,0.55)] sm:hidden ${
+          cartCount > 0 ? "bottom-20" : "bottom-5"
+        }`}
+      >
+        <Camera aria-hidden="true" size={15} className="text-[#F59E0B]" />
+        Scan Table QR
+      </button>
+
+      <QrScannerModal open={qrOpen} onClose={() => setQrOpen(false)} />
 
       <MenuItemModal
         item={selectedItem}

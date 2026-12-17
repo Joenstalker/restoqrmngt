@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import CustomerMenuPreview from "@/components/customer-menu-preview";
+import { MenuLoadingSkeleton } from "@/components/customer/menu-loading-skeleton";
 import {
   getMenuData,
   getPublicAvailableTables,
@@ -28,13 +29,7 @@ async function DynamicCustomerMenu() {
 
 export default function Home() {
   return (
-    <Suspense
-      fallback={
-        <div className="grid min-h-screen place-items-center bg-[#faf9f5] text-sm text-muted-foreground">
-          Loading menu...
-        </div>
-      }
-    >
+    <Suspense fallback={<MenuLoadingSkeleton />}>
       <DynamicCustomerMenu />
     </Suspense>
   );

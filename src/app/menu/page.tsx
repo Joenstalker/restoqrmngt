@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import CustomerMenuPreview from "@/components/customer-menu-preview";
+import { MenuLoadingSkeleton } from "@/components/customer/menu-loading-skeleton";
 import { TableQrAutoJoin } from "@/components/customer/table-qr-auto-join";
 import {
   getMenuData,
@@ -44,13 +45,7 @@ export default function MenuPage({
   searchParams: Promise<{ table?: string | string[] }>;
 }) {
   return (
-    <Suspense
-      fallback={
-        <div className="grid min-h-screen place-items-center bg-[#faf9f5] text-sm text-muted-foreground">
-          Loading menu...
-        </div>
-      }
-    >
+    <Suspense fallback={<MenuLoadingSkeleton />}>
       <DynamicMenu searchParams={searchParams} />
     </Suspense>
   );

@@ -162,11 +162,28 @@ export async function getMenuData(options: { includeInactive: boolean }): Promis
 export async function getPublicAvailableTables(): Promise<PublicTableSummary[]> {
   await connection();
   const supabase = await createClient();
+
+  const { data: boardData, error: boardError } = await supabase.rpc(
+    "get_public_table_status_board",
+  );
+
+  if (!boardError && Array.isArray(boardData)) {
+    return boardData.map((row) => ({
+      id: row.id,
+      table_number: row.table_number,
+      status: row.status,
+    }));
+  }
+
   const { data } = await supabase
     .from("restaurant_tables")
     .select("id, table_number")
     .eq("status", "available")
     .order("table_number", { ascending: true });
 
-  return data ?? [];
+  return (data ?? []).map((row) => ({
+    id: row.id,
+    table_number: row.table_number,
+    status: "available" as const,
+  }));
 }

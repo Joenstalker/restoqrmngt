@@ -54,4 +54,5 @@ export type MenuItem = {
 export type PublicTableSummary = {
   id: string;
   table_number: string;
+  status?: "available" | "occupied" | "cleaning";
 };
