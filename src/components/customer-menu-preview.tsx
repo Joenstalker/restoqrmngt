@@ -41,6 +41,7 @@ import {
   DAY_ORDER,
   formatTime12h,
   getRestaurantOpenStatus,
+  type RestaurantOpenStatus,
 } from "@/lib/restaurant/schedule";
 import { createClient } from "@/lib/supabase/browser";
 
@@ -75,13 +76,20 @@ export default function CustomerMenuPreview({
   const submissionIdRef = useRef<string | null>(null);
   const [cartExpanded, setCartExpanded] = useState(false);
   const [hoursOpen, setHoursOpen] = useState(false);
+  const [openStatus, setOpenStatus] = useState<RestaurantOpenStatus | null>(null);
   const [loginMenuOpen, setLoginMenuOpen] = useState(false);
   const loginMenuRef = useRef<HTMLDivElement>(null);
 
-  const openStatus = useMemo(
-    () => getRestaurantOpenStatus(settings.weekly_schedule, settings.timezone),
-    [settings.weekly_schedule, settings.timezone],
-  );
+  useEffect(() => {
+    const updateStatus = () => {
+      setOpenStatus(
+        getRestaurantOpenStatus(settings.weekly_schedule, settings.timezone),
+      );
+    };
+    updateStatus();
+    const timer = window.setInterval(updateStatus, 60_000);
+    return () => window.clearInterval(timer);
+  }, [settings.weekly_schedule, settings.timezone]);
 
   useEffect(() => {
     if (!loginMenuOpen) {
@@ -407,15 +415,23 @@ export default function CustomerMenuPreview({
             >
               <span
                 className={`size-2 rounded-full ${
-                  openStatus.isOpen ? "bg-emerald-600" : "bg-amber-600"
+                  openStatus
+                    ? openStatus.isOpen
+                      ? "bg-emerald-600"
+                      : "bg-amber-600"
+                    : "bg-[#d78a42]"
                 }`}
               />
-              <span suppressHydrationWarning className="font-semibold">
-                {openStatus.statusLabel}
-              </span>
-              <span className="text-muted-foreground" suppressHydrationWarning>
-                · {openStatus.detailLabel}
-              </span>
+              {openStatus ? (
+                <>
+                  <span className="font-semibold">{openStatus.statusLabel}</span>
+                  <span className="text-muted-foreground">
+                    · {openStatus.detailLabel}
+                  </span>
+                </>
+              ) : (
+                <span>{settings.operating_hours}</span>
+              )}
               <ChevronDown
                 aria-hidden="true"
                 size={13}
@@ -424,9 +440,11 @@ export default function CustomerMenuPreview({
                 }`}
               />
             </button>
-            <span className="text-xs text-muted-foreground">
-              {settings.operating_hours}
-            </span>
+            {openStatus ? (
+              <span className="text-xs text-muted-foreground">
+                {settings.operating_hours}
+              </span>
+            ) : null}
           </div>
 
           {hoursOpen ? (
@@ -437,7 +455,7 @@ export default function CustomerMenuPreview({
               <ul className="mt-2.5 divide-y divide-border text-xs">
                 {DAY_ORDER.map((day) => {
                   const entry = settings.weekly_schedule[day];
-                  const isToday = day === openStatus.todayKey;
+                  const isToday = openStatus?.todayKey === day;
                   return (
                     <li
                       key={day}
