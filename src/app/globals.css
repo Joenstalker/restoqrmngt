@@ -350,6 +350,23 @@
   animation: hud-radar-ping 2.2s cubic-bezier(0, 0, 0.2, 1) infinite;
 }
 
+@keyframes menu-marquee {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-menu-marquee {
+  animation: menu-marquee var(--marquee-duration, 36s) linear infinite;
+}
+
+.animate-menu-marquee-paused {
+  animation-play-state: paused !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .dashboard-enter,
   .swal2-popup.swal2-show,
@@ -362,5 +379,9 @@
   .animate-process-dot,
   .animate-hud-radar {
     animation-duration: 0.01ms !important;
+  }
+
+  .animate-menu-marquee {
+    animation: none !important;
   }
 }

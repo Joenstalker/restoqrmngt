@@ -27,6 +27,8 @@ import {
   UtensilsCrossed,
   X,
 } from "lucide-react";
+import { FeaturedMenuCarousel } from "@/components/customer/featured-menu-carousel";
+import { MenuItemModal } from "@/components/customer/menu-item-modal";
 import { SiteFooter } from "@/components/system/site-footer";
 import { Button } from "@/components/ui/button";
 import type {
@@ -76,9 +78,36 @@ export default function CustomerMenuPreview({
   const submissionIdRef = useRef<string | null>(null);
   const [cartExpanded, setCartExpanded] = useState(false);
   const [hoursOpen, setHoursOpen] = useState(false);
+  const [selectedItem, setSelectedItem] = useState<MenuItem | null>(null);
   const [openStatus, setOpenStatus] = useState<RestaurantOpenStatus | null>(null);
   const [loginMenuOpen, setLoginMenuOpen] = useState(false);
   const loginMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const supabase = createClient();
+    const channel = supabase
+      .channel("public-menu-sync")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "menu_items" },
+        () => router.refresh(),
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "categories" },
+        () => router.refresh(),
+      )
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "restaurant_settings" },
+        () => router.refresh(),
+      )
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [router]);
 
   useEffect(() => {
     const updateStatus = () => {
@@ -291,7 +320,9 @@ export default function CustomerMenuPreview({
         </Link>
 
         <nav className="hidden items-center gap-8 text-sm text-muted-foreground sm:flex">
-          {settings.customer_guide_enabled &&
+          <FeaturedMenuCarousel items={items} onSelectItem={setSelectedItem} />
+
+      {settings.customer_guide_enabled &&
           settings.customer_guide_steps.length > 0 ? (
             <a className="transition-colors hover:text-foreground" href="#guide">
               How to order
@@ -520,13 +551,26 @@ export default function CustomerMenuPreview({
               </a>
             ) : null}
           </div>
-          <a
-            className="mt-8 inline-flex items-center gap-2 text-sm font-semibold text-[#263d32] transition-colors hover:text-[#b46b33]"
-            href="#menu"
-          >
-            Browse menu
-            <ArrowDown aria-hidden="true" size={16} />
-          </a>
+          <div className="mt-8 flex flex-wrap items-center gap-3">
+            <a
+              className="inline-flex h-11 items-center gap-2 rounded-full bg-[#263d32] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#385746]"
+              href="#menu"
+            >
+              Explore Our Menu
+              <ArrowDown aria-hidden="true" size={16} />
+            </a>
+            <a
+              className="inline-flex h-11 items-center gap-2 rounded-full border border-[#263d32]/20 bg-white px-5 text-sm font-semibold text-[#263d32] transition-colors hover:bg-secondary"
+              href={
+                settings.customer_guide_enabled &&
+                settings.customer_guide_steps.length > 0
+                  ? "#guide"
+                  : "#tables"
+              }
+            >
+              About Our Restaurant
+            </a>
+          </div>
         </div>
 
         <div className="relative mx-auto w-full max-w-md">
@@ -611,6 +655,8 @@ export default function CustomerMenuPreview({
           </div>
         </div>
       </section>
+
+      <FeaturedMenuCarousel items={items} onSelectItem={setSelectedItem} />
 
       {settings.customer_guide_enabled &&
       settings.customer_guide_steps.length > 0 ? (
@@ -705,60 +751,219 @@ export default function CustomerMenuPreview({
         </div>
 
         {visibleItems.length > 0 ? (
-          <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {visibleItems.map((item) => (
-              <article
-                key={item.id}
-                className="group overflow-hidden rounded-3xl border border-[#263d32]/[0.07] bg-white p-3 shadow-[0_10px_35px_-28px_rgba(38,61,50,0.45)] transition-transform hover:-translate-y-1"
-              >
-                <div className="relative grid h-48 place-items-center overflow-hidden rounded-[1.3rem] bg-[#efeee6]">
-                  {item.image_url ? (
-                    <img
-                      src={item.image_url}
-                      alt={item.name}
-                      className="size-full object-cover transition-transform duration-300 group-hover:scale-105"
-                    />
-                  ) : (
-                    <UtensilsCrossed
-                      aria-hidden="true"
-                      size={36}
-                      className="text-[#526557]/60"
-                    />
-                  )}
-                  <span className="absolute right-3 bottom-3 rounded-full bg-[#263d32]/85 px-3 py-1 text-[10px] font-medium tracking-wide text-white">
-                    {item.category_name}
-                  </span>
-                </div>
-                <div className="px-2 pt-4 pb-2">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <h3 className="font-semibold text-[#263d32]">{item.name}</h3>
+          <>
+            {/* Mobile: compact horizontal menu rows (thumbnail secondary to info & action) */}
+            <div className="mt-5 divide-y divide-border overflow-hidden rounded-2xl border border-[#263d32]/10 bg-white sm:hidden">
+              {visibleItems.map((item) => {
+                const qty = cart[item.id] ?? 0;
+
+                return (
+                  <article
+                    key={item.id}
+                    className="flex min-h-[104px] items-center gap-3 px-3.5 py-3"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setSelectedItem(item)}
+                      aria-label={`View details for ${item.name}`}
+                      className="h-[72px] w-[92px] shrink-0 overflow-hidden rounded-[11px] bg-[#efeee6]"
+                    >
+                      {item.image_url ? (
+                        <img
+                          src={item.image_url}
+                          alt={item.name}
+                          loading="lazy"
+                          className="size-full object-cover"
+                        />
+                      ) : (
+                        <div className="grid size-full place-items-center">
+                          <UtensilsCrossed
+                            aria-hidden="true"
+                            size={20}
+                            className="text-[#526557]/60"
+                          />
+                        </div>
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setSelectedItem(item)}
+                      className="min-w-0 flex-1 text-left"
+                    >
+                      <h3 className="truncate text-[15px] font-semibold text-[#263d32]">
+                        {item.name}
+                      </h3>
                       {item.description ? (
-                        <p className="mt-1 text-sm leading-5 text-muted-foreground">
+                        <p className="mt-0.5 line-clamp-2 text-xs leading-4 text-muted-foreground">
                           {item.description}
                         </p>
-                      ) : null}
+                      ) : (
+                        <p className="mt-0.5 text-[11px] text-muted-foreground">
+                          {item.category_name}
+                        </p>
+                      )}
+                    </button>
+
+                    <div className="flex shrink-0 flex-col items-end justify-between gap-2">
+                      <p className="text-sm font-bold text-[#263d32]">
+                        {pesoFormatter.format(item.price)}
+                      </p>
+
+                      {!item.is_available ? (
+                        <span className="rounded-full bg-secondary px-2.5 py-1 text-[11px] font-medium text-muted-foreground">
+                          Unavailable
+                        </span>
+                      ) : qty > 0 ? (
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => changeQuantity(item.id, -1)}
+                            aria-label={`Remove one ${item.name}`}
+                            className="grid size-7 place-items-center rounded-full border border-border bg-white text-[#263d32]"
+                          >
+                            <Minus aria-hidden="true" size={12} />
+                          </button>
+                          <span className="w-4 text-center text-xs font-semibold text-[#263d32]">
+                            {qty}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => changeQuantity(item.id, 1)}
+                            aria-label={`Add one ${item.name}`}
+                            className="grid size-7 place-items-center rounded-full bg-[#263d32] text-white"
+                          >
+                            <Plus aria-hidden="true" size={12} />
+                          </button>
+                        </div>
+                      ) : (
+                        <Button
+                          type="button"
+                          size="sm"
+                          className="h-8 rounded-full bg-[#263d32] px-3 text-xs text-white hover:bg-[#385746]"
+                          onClick={() => changeQuantity(item.id, 1)}
+                          aria-label={`Add ${item.name} to order`}
+                        >
+                          <Plus aria-hidden="true" size={13} />
+                          Add
+                        </Button>
+                      )}
                     </div>
-                    <p className="shrink-0 text-sm font-semibold text-[#263d32]">
-                      {pesoFormatter.format(item.price)}
-                    </p>
-                  </div>
-                  <div className="mt-4 flex items-center justify-end">
-                    <Button
+                  </article>
+                );
+              })}
+            </div>
+
+            {/* Desktop & tablet: clean responsive grid with interactive modal preview */}
+            <div className="mt-6 hidden gap-5 sm:grid sm:grid-cols-2 lg:grid-cols-3">
+              {visibleItems.map((item) => {
+                const qty = cart[item.id] ?? 0;
+
+                return (
+                  <article
+                    key={item.id}
+                    className="group flex flex-col overflow-hidden rounded-3xl border border-[#263d32]/[0.08] bg-white p-3.5 shadow-[0_10px_35px_-28px_rgba(38,61,50,0.45)] transition-transform hover:-translate-y-0.5"
+                  >
+                    <button
                       type="button"
-                      size="sm"
-                      className="h-9 rounded-full bg-[#263d32] px-4 text-white hover:bg-[#385746]"
-                      onClick={() => changeQuantity(item.id, 1)}
-                      aria-label={`Add ${item.name} to order`}
+                      onClick={() => setSelectedItem(item)}
+                      aria-label={`Preview ${item.name}`}
+                      className="relative grid h-36 w-full place-items-center overflow-hidden rounded-2xl bg-[#efeee6] text-left"
                     >
-                      <Plus aria-hidden="true" />
-                      Add
-                    </Button>
-                  </div>
-                </div>
-              </article>
-            ))}
-          </div>
+                      {item.image_url ? (
+                        <img
+                          src={item.image_url}
+                          alt={item.name}
+                          loading="lazy"
+                          className="size-full object-cover transition-transform duration-300 group-hover:scale-105"
+                        />
+                      ) : (
+                        <UtensilsCrossed
+                          aria-hidden="true"
+                          size={32}
+                          className="text-[#526557]/60"
+                        />
+                      )}
+                      <span className="absolute right-2.5 bottom-2.5 rounded-full bg-[#263d32]/85 px-2.5 py-0.5 text-[10px] font-medium tracking-wide text-white">
+                        {item.category_name}
+                      </span>
+                    </button>
+
+                    <div className="flex flex-1 flex-col justify-between px-1.5 pt-3.5 pb-1">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedItem(item)}
+                        className="text-left"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <h3 className="font-semibold text-[#263d32] group-hover:underline">
+                            {item.name}
+                          </h3>
+                          <p className="shrink-0 text-sm font-bold text-[#263d32]">
+                            {pesoFormatter.format(item.price)}
+                          </p>
+                        </div>
+                        {item.description ? (
+                          <p className="mt-1 line-clamp-2 text-sm leading-5 text-muted-foreground">
+                            {item.description}
+                          </p>
+                        ) : null}
+                      </button>
+
+                      <div className="mt-4 flex items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedItem(item)}
+                          className="text-xs font-medium text-muted-foreground underline-offset-4 hover:text-[#263d32] hover:underline"
+                        >
+                          View details
+                        </button>
+
+                        {!item.is_available ? (
+                          <span className="rounded-full bg-secondary px-3 py-1 text-xs font-medium text-muted-foreground">
+                            Unavailable
+                          </span>
+                        ) : qty > 0 ? (
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => changeQuantity(item.id, -1)}
+                              aria-label={`Remove one ${item.name}`}
+                              className="grid size-8 place-items-center rounded-full border border-border hover:bg-secondary"
+                            >
+                              <Minus aria-hidden="true" size={14} />
+                            </button>
+                            <span className="w-4 text-center text-sm font-semibold text-[#263d32]">
+                              {qty}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => changeQuantity(item.id, 1)}
+                              aria-label={`Add one ${item.name}`}
+                              className="grid size-8 place-items-center rounded-full bg-[#263d32] text-white hover:bg-[#385746]"
+                            >
+                              <Plus aria-hidden="true" size={14} />
+                            </button>
+                          </div>
+                        ) : (
+                          <Button
+                            type="button"
+                            size="sm"
+                            className="h-9 rounded-full bg-[#263d32] px-4 text-white hover:bg-[#385746]"
+                            onClick={() => changeQuantity(item.id, 1)}
+                            aria-label={`Add ${item.name} to order`}
+                          >
+                            <Plus aria-hidden="true" />
+                            Add
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </>
         ) : (
           <div className="mt-6 rounded-3xl border border-dashed border-border bg-white/70 px-6 py-14 text-center">
             <Search aria-hidden="true" className="mx-auto text-muted-foreground" />
@@ -1037,9 +1242,25 @@ export default function CustomerMenuPreview({
         </div>
       ) : null}
 
+      <MenuItemModal
+        item={selectedItem}
+        quantity={selectedItem ? (cart[selectedItem.id] ?? 0) : 0}
+        serveLater={selectedItem ? Boolean(serveLater[selectedItem.id]) : false}
+        hasActiveSession={Boolean(activeSession)}
+        onClose={() => setSelectedItem(null)}
+        onChangeQuantity={changeQuantity}
+        onToggleServeLater={(itemId) => {
+          submissionIdRef.current = null;
+          setServeLater((current) => ({
+            ...current,
+            [itemId]: !current[itemId],
+          }));
+        }}
+      />
+
       <SiteFooter
         restaurantName={settings.restaurant_name}
-        className={cartCount > 0 ? "pb-24" : undefined}
+        className={cartCount > 0 ? "pb-28" : undefined}
       />
     </main>
   );
