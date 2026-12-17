@@ -127,10 +127,17 @@ export async function getMenuData(options: { includeInactive: boolean }): Promis
     itemQuery = itemQuery.eq("is_active", true).eq("is_available", true);
   }
 
-  const [{ data: rawCategories }, { data: rawItems }] = await Promise.all([
-    catQuery,
-    itemQuery,
-  ]);
+  const [
+    { data: rawCategories, error: catError },
+    { data: rawItems, error: itemError },
+  ] = await Promise.all([catQuery, itemQuery]);
+
+  if (catError) {
+    console.error("[getMenuData] categories error:", catError.message);
+  }
+  if (itemError) {
+    console.error("[getMenuData] menu_items error:", itemError.message);
+  }
 
   const categories: MenuCategory[] = rawCategories ?? [];
   const categoryMap = new Map(categories.map((c) => [c.id, c.name]));
