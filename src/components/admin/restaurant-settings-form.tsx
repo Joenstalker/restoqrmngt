@@ -316,12 +316,16 @@ export function RestaurantSettingsForm({
         </p>
 
         <div className="mt-6 flex flex-col items-center gap-4">
-          <div className="grid size-28 place-items-center overflow-hidden rounded-2xl border border-border bg-secondary">
+          <div
+            className={`grid size-28 place-items-center overflow-hidden rounded-2xl border border-border ${
+              logoUrl ? "bg-white p-2" : "bg-secondary"
+            }`}
+          >
             {logoUrl ? (
               <img
                 src={logoUrl}
                 alt={restaurantName}
-                className="size-full object-cover"
+                className="size-full object-contain"
               />
             ) : (
               <UtensilsCrossed

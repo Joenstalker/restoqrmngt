@@ -265,12 +265,18 @@ export default function CustomerMenuPreview({
 
       <header className="mx-auto flex w-full max-w-7xl items-center justify-between px-5 py-5 sm:px-8">
         <Link href="/" className="flex items-center gap-3" aria-label={settings.restaurant_name}>
-          <span className="grid size-10 place-items-center overflow-hidden rounded-full bg-[#263d32] text-white">
+          <span
+            className={`grid size-10 place-items-center overflow-hidden rounded-full ${
+              settings.logo_url
+                ? "border border-[#263d32]/15 bg-white p-1"
+                : "bg-[#263d32] text-white"
+            }`}
+          >
             {settings.logo_url ? (
               <img
                 src={settings.logo_url}
                 alt={settings.restaurant_name}
-                className="size-full object-cover"
+                className="size-full object-contain"
               />
             ) : (
               <UtensilsCrossed aria-hidden="true" size={18} />
