@@ -2,10 +2,12 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { LoginForm } from "@/components/auth/login-form";
 import { LoginHeader } from "@/components/auth/login-header";
+import { SiteFooter } from "@/components/system/site-footer";
 
 export default function LoginPage() {
   return (
-    <main className="grid min-h-screen place-items-center bg-secondary/60 px-4 py-10">
+    <div className="flex min-h-screen flex-col bg-secondary/60">
+      <main className="grid flex-1 place-items-center px-4 py-10">
       <section className="w-full max-w-md rounded-2xl border border-border bg-white p-7 shadow-sm sm:p-9">
         <Link className="text-sm font-medium text-primary hover:underline" href="/">
           Restaurant digital menu
@@ -28,6 +30,8 @@ export default function LoginPage() {
           <LoginForm />
         </div>
       </section>
-    </main>
+      </main>
+      <SiteFooter />
+    </div>
   );
 }

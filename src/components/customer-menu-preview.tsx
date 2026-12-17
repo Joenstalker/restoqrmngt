@@ -11,10 +11,13 @@ import {
   ChefHat,
   ChevronDown,
   Clock3,
+  Compass,
   ConciergeBell,
   LogIn,
+  Mail,
   MapPin,
   Minus,
+  Phone,
   Plus,
   QrCode,
   Search,
@@ -24,6 +27,7 @@ import {
   UtensilsCrossed,
   X,
 } from "lucide-react";
+import { SiteFooter } from "@/components/system/site-footer";
 import { Button } from "@/components/ui/button";
 import type {
   MenuCategory,
@@ -32,6 +36,12 @@ import type {
   RestaurantSettings,
 } from "@/lib/menu/types";
 import type { ActiveGuestSession } from "@/lib/orders/types";
+import {
+  DAY_LABELS,
+  DAY_ORDER,
+  formatTime12h,
+  getRestaurantOpenStatus,
+} from "@/lib/restaurant/schedule";
 import { createClient } from "@/lib/supabase/browser";
 
 const pesoFormatter = new Intl.NumberFormat("en-PH", {
@@ -64,8 +74,14 @@ export default function CustomerMenuPreview({
   const [submittingOrder, setSubmittingOrder] = useState(false);
   const submissionIdRef = useRef<string | null>(null);
   const [cartExpanded, setCartExpanded] = useState(false);
+  const [hoursOpen, setHoursOpen] = useState(false);
   const [loginMenuOpen, setLoginMenuOpen] = useState(false);
   const loginMenuRef = useRef<HTMLDivElement>(null);
+
+  const openStatus = useMemo(
+    () => getRestaurantOpenStatus(settings.weekly_schedule, settings.timezone),
+    [settings.weekly_schedule, settings.timezone],
+  );
 
   useEffect(() => {
     if (!loginMenuOpen) {
@@ -216,7 +232,12 @@ export default function CustomerMenuPreview({
   }
 
   return (
-    <main className="min-h-screen overflow-hidden">
+    <main className="flex min-h-screen flex-col overflow-hidden">
+      {settings.announcement_text ? (
+        <div className="border-b border-[#b46b33]/20 bg-[#f6ebd9] px-4 py-2 text-center text-xs font-medium text-[#5c3515]">
+          {settings.announcement_text}
+        </div>
+      ) : null}
       {activeSession ? (
         <div className="border-b border-emerald-900/15 bg-[#263d32] px-4 py-2.5 text-center text-xs font-medium text-white">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-3">
@@ -256,11 +277,17 @@ export default function CustomerMenuPreview({
         </Link>
 
         <nav className="hidden items-center gap-8 text-sm text-muted-foreground sm:flex">
-          <a className="transition-colors hover:text-foreground" href="#menu">
-            Menu
-          </a>
+          {settings.customer_guide_enabled &&
+          settings.customer_guide_steps.length > 0 ? (
+            <a className="transition-colors hover:text-foreground" href="#guide">
+              How to order
+            </a>
+          ) : null}
           <a className="transition-colors hover:text-foreground" href="#tables">
             Table availability
+          </a>
+          <a className="transition-colors hover:text-foreground" href="#menu">
+            Menu
           </a>
         </nav>
 
@@ -371,16 +398,74 @@ export default function CustomerMenuPreview({
 
       <section className="mx-auto grid w-full max-w-7xl gap-10 px-5 pb-14 pt-8 sm:px-8 md:grid-cols-[1.2fr_0.8fr] md:items-center md:gap-16 md:pb-20 md:pt-12">
         <div>
-          <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-[#263d32]/10 bg-white/70 px-3 py-1.5 text-xs font-medium text-[#263d32]">
-            <span className="size-2 rounded-full bg-[#d78a42]" />
-            {settings.operating_hours}
+          <div className="mb-5 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setHoursOpen((open) => !open)}
+              aria-expanded={hoursOpen}
+              className="inline-flex items-center gap-2 rounded-full border border-[#263d32]/15 bg-white/85 px-3.5 py-1.5 text-xs font-medium text-[#263d32] transition-colors hover:bg-white"
+            >
+              <span
+                className={`size-2 rounded-full ${
+                  openStatus.isOpen ? "bg-emerald-600" : "bg-amber-600"
+                }`}
+              />
+              <span suppressHydrationWarning className="font-semibold">
+                {openStatus.statusLabel}
+              </span>
+              <span className="text-muted-foreground" suppressHydrationWarning>
+                · {openStatus.detailLabel}
+              </span>
+              <ChevronDown
+                aria-hidden="true"
+                size={13}
+                className={`text-muted-foreground transition-transform ${
+                  hoursOpen ? "rotate-180" : ""
+                }`}
+              />
+            </button>
+            <span className="text-xs text-muted-foreground">
+              {settings.operating_hours}
+            </span>
           </div>
+
+          {hoursOpen ? (
+            <div className="mb-6 max-w-md rounded-2xl border border-[#263d32]/12 bg-white p-4 shadow-sm">
+              <p className="text-xs font-semibold tracking-wider text-[#b46b33] uppercase">
+                Opening days &amp; hours
+              </p>
+              <ul className="mt-2.5 divide-y divide-border text-xs">
+                {DAY_ORDER.map((day) => {
+                  const entry = settings.weekly_schedule[day];
+                  const isToday = day === openStatus.todayKey;
+                  return (
+                    <li
+                      key={day}
+                      className={`flex items-center justify-between py-1.5 ${
+                        isToday ? "font-semibold text-[#263d32]" : "text-muted-foreground"
+                      }`}
+                    >
+                      <span>
+                        {DAY_LABELS[day].full}
+                        {isToday ? " (Today)" : ""}
+                      </span>
+                      <span>
+                        {entry.is_open
+                          ? `${formatTime12h(entry.open_time)} – ${formatTime12h(entry.close_time)}`
+                          : "Closed"}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ) : null}
+
           <h1 className="max-w-2xl text-5xl leading-[1.05] font-semibold tracking-[-0.055em] text-[#263d32] sm:text-6xl lg:text-7xl">
             {settings.tagline}
           </h1>
           <p className="mt-6 max-w-lg text-base leading-7 text-muted-foreground sm:text-lg">
-            Browse our live menu below, check available tables, and scan your
-            staff-confirmed table QR code to start ordering.
+            {settings.hero_description}
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
             <span className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2.5">
@@ -389,8 +474,27 @@ export default function CustomerMenuPreview({
             </span>
             <span className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2.5">
               <Clock3 aria-hidden="true" size={16} className="text-[#b46b33]" />
-              {availableTables.length} {availableTables.length === 1 ? "table" : "tables"} available
+              {availableTables.length}{" "}
+              {availableTables.length === 1 ? "table" : "tables"} available
             </span>
+            {settings.contact_phone ? (
+              <a
+                href={`tel:${settings.contact_phone}`}
+                className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2.5 transition-colors hover:text-[#263d32]"
+              >
+                <Phone aria-hidden="true" size={15} className="text-[#b46b33]" />
+                {settings.contact_phone}
+              </a>
+            ) : null}
+            {settings.contact_email ? (
+              <a
+                href={`mailto:${settings.contact_email}`}
+                className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2.5 transition-colors hover:text-[#263d32]"
+              >
+                <Mail aria-hidden="true" size={15} className="text-[#b46b33]" />
+                {settings.contact_email}
+              </a>
+            ) : null}
           </div>
           <a
             className="mt-8 inline-flex items-center gap-2 text-sm font-semibold text-[#263d32] transition-colors hover:text-[#b46b33]"
@@ -476,9 +580,45 @@ export default function CustomerMenuPreview({
         </div>
       </section>
 
+      {settings.customer_guide_enabled &&
+      settings.customer_guide_steps.length > 0 ? (
+        <section
+          id="guide"
+          className="mx-auto w-full max-w-7xl px-5 py-12 sm:px-8"
+        >
+          <div className="flex items-center gap-2 text-xs font-semibold tracking-[0.18em] text-[#b46b33] uppercase">
+            <Compass aria-hidden="true" size={14} />
+            Customer guide
+          </div>
+          <h2 className="mt-2 text-2xl font-semibold tracking-tight text-[#263d32] sm:text-3xl">
+            How to dine &amp; order
+          </h2>
+          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {settings.customer_guide_steps.map((step, index) => (
+              <div
+                key={`${index}-${step.title}`}
+                className="rounded-2xl border border-[#263d32]/10 bg-white p-5"
+              >
+                <span className="grid size-8 place-items-center rounded-full bg-[#263d32] text-xs font-semibold text-white">
+                  {index + 1}
+                </span>
+                <h3 className="mt-4 font-semibold text-[#263d32]">
+                  {step.title}
+                </h3>
+                {step.description ? (
+                  <p className="mt-1.5 text-sm leading-6 text-muted-foreground">
+                    {step.description}
+                  </p>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
       <section
         id="menu"
-        className="mx-auto w-full max-w-7xl px-5 pb-32 pt-14 sm:px-8 sm:pt-20"
+        className="mx-auto w-full max-w-7xl flex-1 px-5 pb-20 pt-10 sm:px-8 sm:pt-14"
       >
         <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
           <div>
@@ -486,12 +626,13 @@ export default function CustomerMenuPreview({
               From the kitchen
             </p>
             <h2 className="mt-2 text-3xl font-semibold tracking-tight text-[#263d32] sm:text-4xl">
-              Our menu
+              {settings.menu_section_title}
             </h2>
-            <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">
-              Freshly prepared dishes and current prices. Ask staff to assign your
-              table to place an order.
-            </p>
+            {settings.menu_section_subtitle ? (
+              <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">
+                {settings.menu_section_subtitle}
+              </p>
+            ) : null}
           </div>
           <label className="relative block w-full md:max-w-xs">
             <Search
@@ -863,6 +1004,11 @@ export default function CustomerMenuPreview({
           </div>
         </div>
       ) : null}
+
+      <SiteFooter
+        restaurantName={settings.restaurant_name}
+        className={cartCount > 0 ? "pb-24" : undefined}
+      />
     </main>
   );
 }

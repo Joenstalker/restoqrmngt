@@ -7,18 +7,33 @@ import type {
   PublicTableSummary,
   RestaurantSettings,
 } from "@/lib/menu/types";
+import {
+  DEFAULT_CUSTOMER_GUIDE_STEPS,
+  DEFAULT_WEEKLY_SCHEDULE,
+  normalizeGuideSteps,
+  normalizeWeeklySchedule,
+} from "@/lib/restaurant/schedule";
 import { createClient } from "@/lib/supabase/server";
 
 const fallbackSettings: RestaurantSettings = {
   id: 1,
   restaurant_name: "Restaurant",
   tagline: "Good food, one tap away.",
+  hero_description:
+    "Browse our live menu below, check available tables, and scan your staff-confirmed table QR code to start ordering.",
+  announcement_text: null,
+  menu_section_title: "Our menu",
+  menu_section_subtitle:
+    "Freshly prepared dishes and current prices. Ask staff to assign your table to place an order.",
+  customer_guide_enabled: true,
+  customer_guide_steps: DEFAULT_CUSTOMER_GUIDE_STEPS,
   logo_path: null,
   logo_url: null,
   address: "Malaybalay City, Bukidnon",
   contact_phone: null,
   contact_email: null,
   operating_hours: "Daily · 10:00 AM – 9:00 PM",
+  weekly_schedule: DEFAULT_WEEKLY_SCHEDULE,
   currency: "PHP",
   timezone: "Asia/Manila",
   service_charge_type: "none",
@@ -43,7 +58,7 @@ export async function getRestaurantSettings(): Promise<RestaurantSettings> {
   const { data, error } = await supabase
     .from("restaurant_settings")
     .select(
-      "id, restaurant_name, tagline, logo_path, address, contact_phone, contact_email, operating_hours, currency, timezone, service_charge_type, service_charge_value, qr_idle_expiry_minutes",
+      "id, restaurant_name, tagline, hero_description, announcement_text, menu_section_title, menu_section_subtitle, customer_guide_enabled, customer_guide_steps, logo_path, address, contact_phone, contact_email, operating_hours, weekly_schedule, currency, timezone, service_charge_type, service_charge_value, qr_idle_expiry_minutes",
     )
     .eq("id", 1)
     .maybeSingle();
@@ -56,12 +71,25 @@ export async function getRestaurantSettings(): Promise<RestaurantSettings> {
     id: data.id,
     restaurant_name: data.restaurant_name,
     tagline: data.tagline,
+    hero_description:
+      data.hero_description ?? fallbackSettings.hero_description,
+    announcement_text: data.announcement_text ?? null,
+    menu_section_title:
+      data.menu_section_title ?? fallbackSettings.menu_section_title,
+    menu_section_subtitle:
+      data.menu_section_subtitle ?? fallbackSettings.menu_section_subtitle,
+    customer_guide_enabled:
+      typeof data.customer_guide_enabled === "boolean"
+        ? data.customer_guide_enabled
+        : true,
+    customer_guide_steps: normalizeGuideSteps(data.customer_guide_steps),
     logo_path: data.logo_path,
     logo_url: getMenuImageUrl(supabase, data.logo_path),
     address: data.address,
     contact_phone: data.contact_phone,
     contact_email: data.contact_email,
     operating_hours: data.operating_hours,
+    weekly_schedule: normalizeWeeklySchedule(data.weekly_schedule),
     currency: "PHP",
     timezone: data.timezone,
     service_charge_type: data.service_charge_type,

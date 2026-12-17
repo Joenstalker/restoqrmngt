@@ -1,15 +1,27 @@
+import type {
+  CustomerGuideStep,
+  WeeklySchedule,
+} from "@/lib/restaurant/schedule";
+
 export type ServiceChargeType = "none" | "percentage" | "fixed";
 
 export type RestaurantSettings = {
   id: number;
   restaurant_name: string;
   tagline: string;
+  hero_description: string;
+  announcement_text: string | null;
+  menu_section_title: string;
+  menu_section_subtitle: string;
+  customer_guide_enabled: boolean;
+  customer_guide_steps: CustomerGuideStep[];
   logo_path: string | null;
   logo_url: string | null;
   address: string;
   contact_phone: string | null;
   contact_email: string | null;
   operating_hours: string;
+  weekly_schedule: WeeklySchedule;
   currency: "PHP";
   timezone: string;
   service_charge_type: ServiceChargeType;

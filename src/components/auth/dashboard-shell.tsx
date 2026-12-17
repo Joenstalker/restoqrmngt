@@ -21,6 +21,7 @@ import {
   type AppPermission,
   type UserProfile,
 } from "@/lib/auth/roles";
+import { SiteFooter } from "@/components/system/site-footer";
 import { cn } from "@/lib/utils";
 import { LogoutButton } from "./logout-button";
 
@@ -224,8 +225,11 @@ export function DashboardShell({
           />
         ) : null}
 
-        <main className="min-w-0 flex-1 p-5 sm:p-8">
-          <div className="mx-auto w-full max-w-7xl">{children}</div>
+        <main className="flex min-w-0 flex-1 flex-col">
+          <div className="mx-auto w-full max-w-7xl flex-1 p-5 sm:p-8">
+            {children}
+          </div>
+          <SiteFooter className="bg-white/60" />
         </main>
       </div>
     </div>

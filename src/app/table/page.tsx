@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { TableOrderTracker } from "@/components/customer/table-order-tracker";
+import { SiteFooter } from "@/components/system/site-footer";
 import { getRestaurantSettings } from "@/lib/menu/queries";
 import { getActiveGuestSession, getSessionOrders } from "@/lib/orders/queries";
 
@@ -15,7 +16,8 @@ export default async function CustomerTablePage() {
     : [];
 
   return (
-    <main className="mx-auto min-h-screen w-full max-w-3xl px-5 py-12 sm:px-8">
+    <div className="flex min-h-screen flex-col">
+      <main className="mx-auto w-full max-w-3xl flex-1 px-5 py-12 sm:px-8">
       <Link className="text-sm font-medium text-primary hover:underline" href="/menu">
         Restaurant digital menu
       </Link>
@@ -39,6 +41,8 @@ export default async function CustomerTablePage() {
           />
         )}
       </div>
-    </main>
+      </main>
+      <SiteFooter restaurantName={settings.restaurant_name} />
+    </div>
   );
 }

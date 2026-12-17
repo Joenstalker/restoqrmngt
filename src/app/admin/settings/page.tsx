@@ -14,7 +14,7 @@ export default async function AdminSettingsPage() {
           Restaurant settings
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Update public restaurant details, logo, operating hours, and service-charge rules.
+          Update public restaurant details, logo, operating days and hours, landing page copy, customer guide, and service-charge rules.
         </p>
       </header>
       <RestaurantSettingsForm settings={settings} userId={profile.id} />
