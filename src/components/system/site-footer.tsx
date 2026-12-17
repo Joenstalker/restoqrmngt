@@ -7,8 +7,6 @@ export function SiteFooter({
   restaurantName?: string;
   className?: string;
 }) {
-  const year = new Date().getFullYear();
-
   return (
     <footer
       className={cn(
@@ -18,7 +16,7 @@ export function SiteFooter({
     >
       <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 text-center sm:flex-row sm:text-left">
         <p>
-          &copy; {year}{" "}
+          &copy; 2026{" "}
           <span className="font-medium text-[#263d32]">
             {restaurantName || "Restaurant QR Menu & Ordering System"}
           </span>
