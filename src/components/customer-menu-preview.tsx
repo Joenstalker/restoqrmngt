@@ -266,9 +266,9 @@ export default function CustomerMenuPreview({
       <header className="mx-auto flex w-full max-w-7xl items-center justify-between px-5 py-5 sm:px-8">
         <Link href="/" className="flex items-center gap-3" aria-label={settings.restaurant_name}>
           <span
-            className={`grid size-10 place-items-center overflow-hidden rounded-full ${
+            className={`grid size-12 shrink-0 place-items-center overflow-hidden rounded-2xl sm:size-14 ${
               settings.logo_url
-                ? "border border-[#263d32]/15 bg-white p-1"
+                ? "border border-[#263d32]/15 bg-white p-1 shadow-sm"
                 : "bg-[#263d32] text-white"
             }`}
           >
@@ -279,11 +279,11 @@ export default function CustomerMenuPreview({
                 className="size-full object-contain"
               />
             ) : (
-              <UtensilsCrossed aria-hidden="true" size={18} />
+              <UtensilsCrossed aria-hidden="true" size={20} />
             )}
           </span>
           <span>
-            <span className="block font-semibold tracking-tight">
+            <span className="block text-base font-bold tracking-tight text-[#263d32] sm:text-lg">
               {settings.restaurant_name}
             </span>
             <span className="block text-xs text-muted-foreground">Digital menu</span>
@@ -548,6 +548,14 @@ export default function CustomerMenuPreview({
                   alt={featuredItem.name}
                   className="size-full object-cover"
                 />
+              ) : settings.logo_url ? (
+                <div className="grid size-40 place-items-center overflow-hidden rounded-3xl border border-[#263d32]/10 bg-white p-3.5 shadow-[0_14px_35px_-12px_rgba(38,61,50,0.35)] sm:size-48">
+                  <img
+                    src={settings.logo_url}
+                    alt={settings.restaurant_name}
+                    className="size-full object-contain"
+                  />
+                </div>
               ) : (
                 <UtensilsCrossed
                   aria-hidden="true"

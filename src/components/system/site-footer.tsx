@@ -25,7 +25,7 @@ export function SiteFooter({
         <p>
           Developed by{" "}
           <span className="font-semibold text-[#263d32]">
-            Joenil P. Acero, Developer
+            Joenil Acero
           </span>
         </p>
       </div>
