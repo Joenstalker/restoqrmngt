@@ -51,24 +51,24 @@ export const DEFAULT_WEEKLY_SCHEDULE: WeeklySchedule = {
 
 export const DEFAULT_CUSTOMER_GUIDE_STEPS: CustomerGuideStep[] = [
   {
-    title: "Browse menu & open tables",
+    title: "Sit",
     description:
-      "Check available tables and explore our dishes before you sit.",
+      "Check available tables on the floor plan or ask reception to seat you.",
   },
   {
-    title: "Ask staff to seat you",
+    title: "Scan QR & Place Order",
     description:
-      "Approach reception to confirm your table assignment and get your table QR.",
+      "Scan the QR code on your table to browse the menu and send your order.",
   },
   {
-    title: "Scan QR & place orders",
+    title: "Track your order",
     description:
-      "Everyone at your table can scan the QR to add dishes to the shared order.",
+      "Follow live kitchen preparation updates right from your phone.",
   },
   {
-    title: "Track & settle your bill",
+    title: "Settle Your Bill",
     description:
-      "Watch kitchen updates live and pay at reception when you are ready.",
+      "Review your bill anytime and pay at reception when you are ready.",
   },
 ];
 

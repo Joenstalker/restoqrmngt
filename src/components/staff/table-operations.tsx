@@ -2,10 +2,22 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { Check, Copy, ExternalLink, Printer, RotateCcw } from "lucide-react";
+import {
+  Check,
+  Copy,
+  ExternalLink,
+  Pencil,
+  Printer,
+  RotateCcw,
+  Trash2,
+} from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import Swal from "sweetalert2";
-import { createRestaurantTableAction } from "@/app/staff/actions";
+import {
+  createRestaurantTableAction,
+  deleteRestaurantTableAction,
+  updateRestaurantTableAction,
+} from "@/app/staff/actions";
 import { createClient } from "@/lib/supabase/browser";
 
 type TableRecord = {
@@ -127,6 +139,111 @@ export function TableOperations({
       return;
     }
 
+    router.refresh();
+  }
+
+  async function editTable(table: TableRecord) {
+    const result = await Swal.fire({
+      title: `Update ${formatTableLabel(table.table_number)}`,
+      html: `
+        <div style="text-align:left;display:grid;gap:12px;">
+          <label style="display:grid;gap:4px;font-size:13px;font-weight:600;">
+            <span>Table name / number</span>
+            <input id="swal-table-number" class="swal2-input" style="margin:0;width:100%;" maxlength="20" value="${table.table_number.replace(/"/g, "&quot;")}" />
+          </label>
+          <label style="display:grid;gap:4px;font-size:13px;font-weight:600;">
+            <span>Status</span>
+            <select id="swal-table-status" class="swal2-select" style="margin:0;width:100%;">
+              <option value="available" ${table.status === "available" ? "selected" : ""}>Available</option>
+              <option value="cleaning" ${table.status === "cleaning" ? "selected" : ""}>Cleaning</option>
+              <option value="occupied" ${table.status === "occupied" ? "selected" : ""}>Occupied</option>
+            </select>
+          </label>
+        </div>
+      `,
+      showCancelButton: true,
+      confirmButtonText: "Save changes",
+      preConfirm: () => {
+        const numberInput = document.getElementById(
+          "swal-table-number",
+        ) as HTMLInputElement | null;
+        const statusSelect = document.getElementById(
+          "swal-table-status",
+        ) as HTMLSelectElement | null;
+        const nextNumber = numberInput?.value.trim() ?? "";
+        const nextStatus = (statusSelect?.value ?? table.status) as
+          | "available"
+          | "occupied"
+          | "cleaning";
+
+        if (!nextNumber || nextNumber.length > 20) {
+          Swal.showValidationMessage(
+            "Enter a table name/number between 1 and 20 characters.",
+          );
+          return false;
+        }
+        return { nextNumber, nextStatus };
+      },
+    });
+
+    if (!result.isConfirmed || !result.value) {
+      return;
+    }
+
+    const response = await updateRestaurantTableAction(
+      table.id,
+      result.value.nextNumber,
+      result.value.nextStatus,
+    );
+
+    if (response.error) {
+      await Swal.fire({
+        icon: "error",
+        title: "Unable to update table",
+        text: response.error,
+      });
+      return;
+    }
+
+    await Swal.fire({
+      icon: "success",
+      title: "Table updated",
+      timer: 1200,
+      showConfirmButton: false,
+    });
+    router.refresh();
+  }
+
+  async function deleteTable(table: TableRecord) {
+    const confirmation = await Swal.fire({
+      icon: "warning",
+      title: `Delete ${formatTableLabel(table.table_number)}?`,
+      text: "This permanently removes the table and its QR code. Tables with past dining history cannot be deleted.",
+      showCancelButton: true,
+      confirmButtonText: "Delete table",
+      confirmButtonColor: "#dc2626",
+    });
+
+    if (!confirmation.isConfirmed) {
+      return;
+    }
+
+    const response = await deleteRestaurantTableAction(table.id);
+    if (response.error) {
+      await Swal.fire({
+        icon: "error",
+        title: "Unable to delete table",
+        text: response.error,
+      });
+      return;
+    }
+
+    await Swal.fire({
+      icon: "success",
+      title: "Table deleted",
+      timer: 1200,
+      showConfirmButton: false,
+    });
     router.refresh();
   }
 
@@ -294,7 +411,7 @@ export function TableOperations({
               <span className="rounded-full bg-secondary px-2.5 py-1 text-xs capitalize">
                 {table.status}
               </span>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center justify-end gap-2">
                 <button
                   className="rounded-lg border border-border px-3 py-2 text-sm font-medium hover:bg-secondary"
                   onClick={() =>
@@ -307,6 +424,14 @@ export function TableOperations({
                 >
                   QR
                 </button>
+                <button
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-sm font-medium hover:bg-secondary"
+                  onClick={() => editTable(table)}
+                  type="button"
+                >
+                  <Pencil aria-hidden="true" size={14} />
+                  Edit
+                </button>
                 {table.status !== "available" ? (
                   <button
                     className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-sm font-medium hover:bg-secondary"
@@ -317,6 +442,14 @@ export function TableOperations({
                     Release
                   </button>
                 ) : null}
+                <button
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-destructive/30 px-3 py-2 text-sm font-medium text-destructive hover:bg-destructive/5"
+                  onClick={() => deleteTable(table)}
+                  type="button"
+                >
+                  <Trash2 aria-hidden="true" size={14} />
+                  Delete
+                </button>
               </div>
             </div>
           ))

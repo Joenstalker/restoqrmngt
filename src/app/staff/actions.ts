@@ -49,3 +49,53 @@ export async function assignTableAction(tableId: string) {
     tableNumber: data[0].table_number,
   };
 }
+
+export async function updateRestaurantTableAction(
+  tableId: string,
+  tableNumber: string,
+  status?: "available" | "occupied" | "cleaning",
+) {
+  await requireStaffRole(["admin", "staff"]);
+  const parsedId = z.string().uuid().safeParse(tableId);
+  const parsedNumber = tableNumberSchema.safeParse(tableNumber);
+
+  if (!parsedId.success) {
+    return { error: "Select a valid table." };
+  }
+  if (!parsedNumber.success) {
+    return { error: "Enter a table number between 1 and 20 characters." };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("update_restaurant_table", {
+    p_table_id: parsedId.data,
+    p_table_number: parsedNumber.data,
+    p_status: status ?? null,
+  });
+
+  if (error) {
+    return { error: error.message || "Unable to update table." };
+  }
+
+  return { error: null };
+}
+
+export async function deleteRestaurantTableAction(tableId: string) {
+  await requireStaffRole(["admin", "staff"]);
+  const parsedId = z.string().uuid().safeParse(tableId);
+
+  if (!parsedId.success) {
+    return { error: "Select a valid table." };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("delete_restaurant_table", {
+    p_table_id: parsedId.data,
+  });
+
+  if (error) {
+    return { error: error.message || "Unable to delete table." };
+  }
+
+  return { error: null };
+}
