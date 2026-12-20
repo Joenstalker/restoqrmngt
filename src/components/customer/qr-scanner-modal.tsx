@@ -1,5 +1,6 @@
 "use client";
 
+import jsQR from "jsqr";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Camera, QrCode, X } from "lucide-react";
@@ -21,6 +22,7 @@ export function QrScannerModal({
 }) {
   const router = useRouter();
   const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
   const [statusMessage, setStatusMessage] = useState(
     "Starting camera to scan your table QR code...",
   );
@@ -42,15 +44,27 @@ export function QrScannerModal({
     }
     document.addEventListener("keydown", handleKeyDown);
 
-    async function startScanner() {
-      const Detector = (
-        window as unknown as { BarcodeDetector?: BarcodeDetectorConstructor }
-      ).BarcodeDetector;
+    function handleDecodedValue(raw: string) {
+      try {
+        const parsed = new URL(raw, window.location.origin);
+        if (parsed.origin === window.location.origin) {
+          onClose();
+          router.push(`${parsed.pathname}${parsed.search}${parsed.hash}`);
+        } else {
+          setStatusMessage(
+            "This QR code does not belong to this restaurant.",
+          );
+        }
+      } catch {
+        setStatusMessage("Invalid QR code. Scan the printed code on your table.");
+      }
+    }
 
-      if (!navigator.mediaDevices?.getUserMedia || !Detector) {
+    async function startScanner() {
+      if (!navigator.mediaDevices?.getUserMedia) {
         setCameraSupported(false);
         setStatusMessage(
-          "In-browser QR scanning is not supported on this device. Use your phone's Camera app to scan the QR code on your table.",
+          "Camera access is unavailable in this browser. Use your phone's Camera app to scan the QR code on your table.",
         );
         return;
       }
@@ -74,30 +88,55 @@ export function QrScannerModal({
         setCameraSupported(true);
         setStatusMessage("Point your camera at the table QR code.");
 
-        const detector = new Detector({ formats: ["qr_code"] });
+        const Detector = (
+          window as unknown as { BarcodeDetector?: BarcodeDetectorConstructor }
+        ).BarcodeDetector;
+        const detector = Detector ? new Detector({ formats: ["qr_code"] }) : null;
+
         timer = window.setInterval(async () => {
-          if (!videoRef.current || videoRef.current.readyState < 2) {
+          const video = videoRef.current;
+          if (!video || video.readyState < 2) {
             return;
           }
-          try {
-            const results = await detector.detect(videoRef.current);
-            const raw = results.find((item) => Boolean(item.rawValue))?.rawValue;
-            if (!raw) {
-              return;
+
+          if (detector) {
+            try {
+              const results = await detector.detect(video);
+              const raw = results.find((item) => Boolean(item.rawValue))?.rawValue;
+              if (raw) {
+                handleDecodedValue(raw);
+                return;
+              }
+            } catch {
+              // Fall through to canvas jsQR decoder below
             }
-            const parsed = new URL(raw, window.location.origin);
-            if (parsed.origin === window.location.origin) {
-              onClose();
-              router.push(`${parsed.pathname}${parsed.search}${parsed.hash}`);
-            } else {
-              setStatusMessage(
-                "This QR code does not belong to this restaurant.",
-              );
-            }
-          } catch {
-            // Ignore transient frame decode errors
           }
-        }, 350);
+
+          const canvas = canvasRef.current;
+          if (!canvas || video.videoWidth === 0 || video.videoHeight === 0) {
+            return;
+          }
+          const maxWidth = 640;
+          const scale = Math.min(1, maxWidth / video.videoWidth);
+          const width = Math.max(1, Math.floor(video.videoWidth * scale));
+          const height = Math.max(1, Math.floor(video.videoHeight * scale));
+          if (canvas.width !== width || canvas.height !== height) {
+            canvas.width = width;
+            canvas.height = height;
+          }
+          const ctx = canvas.getContext("2d", { willReadFrequently: true });
+          if (!ctx) {
+            return;
+          }
+          ctx.drawImage(video, 0, 0, width, height);
+          const imageData = ctx.getImageData(0, 0, width, height);
+          const decoded = jsQR(imageData.data, width, height, {
+            inversionAttempts: "dontInvert",
+          });
+          if (decoded?.data) {
+            handleDecodedValue(decoded.data);
+          }
+        }, 300);
       } catch {
         setCameraSupported(false);
         setStatusMessage(
@@ -163,6 +202,7 @@ export function QrScannerModal({
                 muted
                 className="size-full object-cover"
               />
+              <canvas ref={canvasRef} className="hidden" aria-hidden="true" />
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-10 rounded-2xl border-2 border-white/80 shadow-[0_0_0_9999px_rgba(28,25,23,0.35)]"

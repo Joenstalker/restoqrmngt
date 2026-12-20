@@ -33,6 +33,15 @@ function formatTableLabel(tableNumber: string): string {
     : `Table ${tableNumber.trim()}`;
 }
 
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 export function TableOperations({
   tables,
   initialExpiryMinutes = 30,
@@ -167,7 +176,7 @@ export function TableOperations({
         <div style="text-align:left;display:grid;gap:12px;">
           <label style="display:grid;gap:4px;font-size:13px;font-weight:600;">
             <span>Table name / number</span>
-            <input id="swal-table-number" class="swal2-input" style="margin:0;width:100%;" maxlength="20" value="${table.table_number.replace(/"/g, "&quot;")}" />
+            <input id="swal-table-number" class="swal2-input" style="margin:0;width:100%;" maxlength="20" value="${escapeHtml(table.table_number)}" />
           </label>
           <label style="display:grid;gap:4px;font-size:13px;font-weight:600;">
             <span>Status</span>

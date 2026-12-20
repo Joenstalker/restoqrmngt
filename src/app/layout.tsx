@@ -11,9 +11,9 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "Restaurant | Digital Menu",
+  title: "Digital Menu & Table Ordering",
   description:
-    "Browse the restaurant's digital menu and explore a frontend preview.",
+    "Browse the live digital menu, check available tables, and order straight from your table QR code.",
   referrer: "no-referrer",
 };
 

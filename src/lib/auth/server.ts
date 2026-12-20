@@ -70,13 +70,11 @@ export async function getStaffProfile(): Promise<UserProfile | null> {
     return null;
   }
 
-  const normalizedPermissions = (
-    parsedProfile.data.permissions && parsedProfile.data.permissions.length > 0
-      ? parsedProfile.data.permissions.filter((item): item is AppPermission =>
-          permissionSet.has(item),
-        )
-      : [...defaultRolePermissions[parsedProfile.data.role]]
-  );
+  const normalizedPermissions = Array.isArray(parsedProfile.data.permissions)
+    ? parsedProfile.data.permissions.filter((item): item is AppPermission =>
+        permissionSet.has(item),
+      )
+    : [...defaultRolePermissions[parsedProfile.data.role]];
 
   let avatarUrl: string | null = null;
   if (parsedProfile.data.avatar_path) {

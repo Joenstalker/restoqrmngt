@@ -77,7 +77,7 @@ export function DiningStepper({
     <section
       ref={sectionRef}
       id="guide"
-      className="mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 lg:px-8"
+      className="scroll-mt-24 mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 lg:px-8"
     >
       <div className="rounded-3xl border border-[#EAE6DF] bg-white p-6 shadow-[0_8px_30px_-24px_rgba(28,25,23,0.18)] sm:p-8">
         <div className="flex flex-wrap items-end justify-between gap-3">
@@ -91,7 +91,7 @@ export function DiningStepper({
             </h2>
           </div>
           <p className="text-xs text-[#57534E]">
-            4 simple steps from arrival to checkout
+            {steps.length} simple {steps.length === 1 ? "step" : "steps"} from arrival to checkout
           </p>
         </div>
 

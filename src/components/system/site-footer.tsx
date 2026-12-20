@@ -18,9 +18,8 @@ export function SiteFooter({
         <p>
           &copy; 2026{" "}
           <span className="font-semibold text-[#1C1917]">
-            {restaurantName || "Restaurant QR Menu & Ordering System"}
-          </span>
-          . All rights reserved.
+            {restaurantName?.trim() || "Restaurant QR Menu & Ordering System"}
+          </span>. All rights reserved.
         </p>
         <p>
           Developed by{" "}

@@ -5,7 +5,6 @@ import { useEffect, useRef, useState } from "react";
 
 export function GlobalProcessingIndicator() {
   const pathname = usePathname();
-  const [activeCount, setActiveCount] = useState(0);
   const [navFromPath, setNavFromPath] = useState<string | null>(null);
   const navTimeoutRef = useRef<number | null>(null);
   const pathnameRef = useRef(pathname);
@@ -15,22 +14,6 @@ export function GlobalProcessingIndicator() {
   }, [pathname]);
 
   useEffect(() => {
-    const originalFetch = window.fetch.bind(window);
-    let mounted = true;
-
-    window.fetch = async (...args) => {
-      if (mounted) {
-        setActiveCount((count) => count + 1);
-      }
-      try {
-        return await originalFetch(...args);
-      } finally {
-        if (mounted) {
-          setActiveCount((count) => Math.max(0, count - 1));
-        }
-      }
-    };
-
     function handleLinkClick(event: MouseEvent) {
       if (
         event.defaultPrevented ||
@@ -82,8 +65,6 @@ export function GlobalProcessingIndicator() {
     document.addEventListener("click", handleLinkClick, true);
 
     return () => {
-      mounted = false;
-      window.fetch = originalFetch;
       document.removeEventListener("click", handleLinkClick, true);
       if (navTimeoutRef.current !== null) {
         window.clearTimeout(navTimeoutRef.current);
@@ -92,57 +73,18 @@ export function GlobalProcessingIndicator() {
   }, []);
 
   const navigating = navFromPath !== null && navFromPath === pathname;
-  const visible = activeCount > 0 || navigating;
 
-  if (!visible) {
+  if (!navigating) {
     return null;
   }
 
   return (
     <div
-      role="status"
-      aria-live="polite"
-      aria-label="Processing"
-      className="pointer-events-none fixed inset-0 z-[100] flex items-center justify-center bg-transparent backdrop-blur-[2px]"
+      role="progressbar"
+      aria-label="Loading page"
+      className="pointer-events-none fixed inset-x-0 top-0 z-[100] h-1 overflow-hidden bg-[#D97706]/15"
     >
-      <div className="flex items-center gap-3 bg-transparent px-2 py-1 drop-shadow-[0_2px_12px_rgba(255,255,255,0.95)]">
-        <span className="flex items-end gap-1" aria-hidden="true">
-          <span
-            className="animate-process-wave h-3.5 w-1 rounded-full bg-[#263d32]"
-            style={{ animationDelay: "0ms" }}
-          />
-          <span
-            className="animate-process-wave h-5 w-1 rounded-full bg-[#d78a42]"
-            style={{ animationDelay: "140ms" }}
-          />
-          <span
-            className="animate-process-wave h-3.5 w-1 rounded-full bg-[#263d32]"
-            style={{ animationDelay: "280ms" }}
-          />
-          <span
-            className="animate-process-wave h-4.5 w-1 rounded-full bg-[#b46b33]"
-            style={{ animationDelay: "420ms" }}
-          />
-        </span>
-
-        <span className="flex items-center gap-1 text-xs font-bold tracking-[0.18em] text-[#263d32] uppercase">
-          <span>Processing</span>
-          <span className="flex items-center gap-0.5" aria-hidden="true">
-            <span
-              className="animate-process-dot size-1 rounded-full bg-[#d78a42]"
-              style={{ animationDelay: "0ms" }}
-            />
-            <span
-              className="animate-process-dot size-1 rounded-full bg-[#d78a42]"
-              style={{ animationDelay: "200ms" }}
-            />
-            <span
-              className="animate-process-dot size-1 rounded-full bg-[#d78a42]"
-              style={{ animationDelay: "400ms" }}
-            />
-          </span>
-        </span>
-      </div>
+      <div className="h-full w-1/3 animate-pulse rounded-full bg-gradient-to-r from-[#D97706] via-[#F59E0B] to-[#D97706] [animation:process-slide_1.1s_ease-in-out_infinite]" />
     </div>
   );
 }

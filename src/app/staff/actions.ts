@@ -74,7 +74,10 @@ export async function updateRestaurantTableAction(
   });
 
   if (error) {
-    return { error: error.message || "Unable to update table." };
+    const message = error.code === "23505"
+      ? "That table number already exists."
+      : "Unable to update table. Please check the status and try again.";
+    return { error: message };
   }
 
   return { error: null };
@@ -94,7 +97,10 @@ export async function deleteRestaurantTableAction(tableId: string) {
   });
 
   if (error) {
-    return { error: error.message || "Unable to delete table." };
+    const message = error.code === "23503"
+      ? "This table has past dining history and cannot be deleted."
+      : "Unable to delete table. Close any active session and try again.";
+    return { error: message };
   }
 
   return { error: null };

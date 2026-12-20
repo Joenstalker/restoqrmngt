@@ -40,7 +40,6 @@ export default async function AdminReportsPage() {
     { data: rawPayments },
     { data: rawAuditEvents },
     { data: rawOrderItems },
-    { data: rawSessions },
     { data: rawTables },
     { data: rawProfiles },
   ] = await Promise.all([
@@ -62,10 +61,20 @@ export default async function AdminReportsPage() {
       .neq("orders.status", "cancelled")
       .order("created_at", { ascending: false })
       .limit(1000),
-    supabase.from("dining_sessions").select("id, table_id"),
     supabase.from("restaurant_tables").select("id, table_number"),
     supabase.from("user_profiles").select("id, full_name"),
   ]);
+
+  const paidSessionIds = Array.from(
+    new Set((rawPayments ?? []).map((payment) => payment.dining_session_id)),
+  );
+  const { data: rawSessions } =
+    paidSessionIds.length > 0
+      ? await supabase
+          .from("dining_sessions")
+          .select("id, table_id")
+          .in("id", paidSessionIds)
+      : { data: [] };
 
   const tableMap = new Map((rawTables ?? []).map((t) => [t.id, t.table_number]));
   const sessionTableMap = new Map(
@@ -73,9 +82,6 @@ export default async function AdminReportsPage() {
   );
   const staffMap = new Map((rawProfiles ?? []).map((p) => [p.id, p.full_name]));
 
-  const paidSessionIds = Array.from(
-    new Set((rawPayments ?? []).map((payment) => payment.dining_session_id)),
-  );
   let rawOrderReferences: { dining_session_id: string; order_ref: string }[] =
     [];
 

@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { useSyncExternalStore } from "react";
 
 type StatusVariant = "not-found" | "unauthorized" | "error";
 
@@ -121,6 +122,8 @@ const variantMeta: Record<
   },
 };
 
+const emptySubscribe = () => () => {};
+
 export function SystemStatusScreen({
   variant,
   digest,
@@ -132,8 +135,14 @@ export function SystemStatusScreen({
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  const isHydrated = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false,
+  );
+  const displayPath = isHydrated ? pathname || "/" : "/";
   const meta = variantMeta[variant];
-  const suggestions = getSmartRoutes(pathname);
+  const suggestions = getSmartRoutes(displayPath);
 
   const Icon =
     variant === "not-found"
@@ -197,7 +206,7 @@ export function SystemStatusScreen({
           <div className="mt-5 flex flex-wrap items-center justify-center gap-2 rounded-xl border border-white/10 bg-black/25 px-3.5 py-2 font-mono text-xs text-white/75">
             <UtensilsCrossed aria-hidden="true" size={13} className="text-[#d78a42]" />
             <span>URL:</span>
-            <span className="text-white">{pathname || "/"}</span>
+            <span className="text-white">{displayPath}</span>
             {digest ? (
               <>
                 <span className="text-white/30">|</span>

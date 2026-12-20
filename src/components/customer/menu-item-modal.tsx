@@ -132,7 +132,7 @@ export function MenuItemModal({
               }`}
             >
               <Clock3 aria-hidden="true" size={13} />
-              {serveLater ? "Serve later (Dessert)" : "Serve now"}
+              {serveLater ? "Serve later" : "Serve now"}
             </button>
           ) : null}
 

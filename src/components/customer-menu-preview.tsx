@@ -57,6 +57,13 @@ const pesoFormatter = new Intl.NumberFormat("en-PH", {
   maximumFractionDigits: 2,
 });
 
+const CART_STORAGE_KEY = "restoqrmngt_guest_cart_v1";
+
+function formatTableLabel(tableNumber: string): string {
+  const trimmed = tableNumber.trim();
+  return /^table\s+/i.test(trimmed) ? trimmed : `Table ${trimmed}`;
+}
+
 export default function CustomerMenuPreview({
   settings,
   categories,
@@ -85,35 +92,110 @@ export default function CustomerMenuPreview({
   const [selectedItem, setSelectedItem] = useState<MenuItem | null>(null);
   const [openStatus, setOpenStatus] = useState<RestaurantOpenStatus | null>(null);
   const [loginMenuOpen, setLoginMenuOpen] = useState(false);
+  const [cartHydrated, setCartHydrated] = useState(false);
   const loginMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    const rafId = window.requestAnimationFrame(() => {
+      try {
+        const raw = window.localStorage.getItem(CART_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw) as {
+            cart?: Record<string, number>;
+            serveLater?: Record<string, boolean>;
+            orderNotes?: string;
+          };
+          if (parsed.cart && typeof parsed.cart === "object") {
+            setCart(parsed.cart);
+          }
+          if (parsed.serveLater && typeof parsed.serveLater === "object") {
+            setServeLater(parsed.serveLater);
+          }
+          if (typeof parsed.orderNotes === "string") {
+            setOrderNotes(parsed.orderNotes);
+          }
+        }
+      } catch {
+        // Ignore storage access or malformed JSON errors
+      } finally {
+        setCartHydrated(true);
+      }
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, []);
+
+  useEffect(() => {
+    if (!cartHydrated) {
+      return;
+    }
+    try {
+      if (Object.keys(cart).length === 0 && !orderNotes) {
+        window.localStorage.removeItem(CART_STORAGE_KEY);
+      } else {
+        window.localStorage.setItem(
+          CART_STORAGE_KEY,
+          JSON.stringify({ cart, serveLater, orderNotes }),
+        );
+      }
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [cart, serveLater, orderNotes, cartHydrated]);
+
+  useEffect(() => {
+    if (!reviewOpen && !cartExpanded) {
+      return;
+    }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setReviewOpen(false);
+        setCartExpanded(false);
+      }
+    }
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [reviewOpen, cartExpanded]);
+
+  useEffect(() => {
     const supabase = createClient();
+    let refreshTimer: number | null = null;
+    const scheduleRefresh = () => {
+      if (refreshTimer !== null) {
+        window.clearTimeout(refreshTimer);
+      }
+      refreshTimer = window.setTimeout(() => {
+        refreshTimer = null;
+        router.refresh();
+      }, 450);
+    };
     const channel = supabase
       .channel("public-menu-sync")
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "menu_items" },
-        () => router.refresh(),
+        scheduleRefresh,
       )
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "categories" },
-        () => router.refresh(),
+        scheduleRefresh,
       )
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "restaurant_tables" },
-        () => router.refresh(),
+        scheduleRefresh,
       )
       .on(
         "postgres_changes",
         { event: "UPDATE", schema: "public", table: "restaurant_settings" },
-        () => router.refresh(),
+        scheduleRefresh,
       )
       .subscribe();
 
     return () => {
+      if (refreshTimer !== null) {
+        window.clearTimeout(refreshTimer);
+      }
       void supabase.removeChannel(channel);
     };
   }, [router]);
@@ -157,10 +239,15 @@ export default function CustomerMenuPreview({
     };
   }, [loginMenuOpen]);
 
-  const categoryTabs = useMemo(
-    () => ["All", ...categories.map((category) => category.name)],
-    [categories],
-  );
+  const categoryTabs = useMemo(() => {
+    const activeNames = new Set(items.map((item) => item.category_name));
+    return [
+      "All",
+      ...categories
+        .map((category) => category.name)
+        .filter((name) => activeNames.has(name)),
+    ];
+  }, [categories, items]);
 
   const visibleItems = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -268,7 +355,7 @@ export default function CustomerMenuPreview({
     await Swal.fire({
       icon: "success",
       title: orderRef ? `Order sent · ${orderRef}` : "Order sent to reception",
-      text: `Your order for Table ${activeSession.tableNumber} is awaiting reception confirmation.`,
+      text: `Your order for ${formatTableLabel(activeSession.tableNumber)} is awaiting reception confirmation.`,
       confirmButtonText: "Track order & receipt",
     });
     router.push("/table");
@@ -287,7 +374,7 @@ export default function CustomerMenuPreview({
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-3">
             <span className="inline-flex items-center gap-1.5">
               <CheckCircle2 aria-hidden="true" size={14} className="text-[#4ADE80]" />
-              Dining at <strong>Table {activeSession.tableNumber}</strong>
+              Dining at <strong>{formatTableLabel(activeSession.tableNumber)}</strong>
             </span>
             <Link
               href="/table"
@@ -354,7 +441,8 @@ export default function CustomerMenuPreview({
                 onClick={() => setLoginMenuOpen((open) => !open)}
                 aria-expanded={loginMenuOpen}
                 aria-haspopup="menu"
-                className="tactile-press inline-flex h-10 items-center gap-1.5 rounded-full border border-[#EAE6DF] bg-white px-3.5 text-xs font-semibold text-[#1C1917] transition-colors hover:bg-[#FAF9F6] sm:px-4 sm:text-sm"
+                aria-label="Staff and admin login"
+                className="tactile-press inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-[#EAE6DF] bg-white px-3 text-xs font-semibold text-[#1C1917] transition-colors hover:bg-[#FAF9F6] sm:px-4 sm:text-sm"
               >
                 <LogIn aria-hidden="true" size={15} />
                 <span className="hidden sm:inline">Login</span>
@@ -438,30 +526,32 @@ export default function CustomerMenuPreview({
             )}
           </div>
 
-          <a
-            className="tactile-press inline-flex h-10 items-center gap-2 rounded-full border border-[#EAE6DF] bg-white px-3.5 text-xs font-semibold text-[#1C1917] transition-colors hover:bg-[#FAF9F6] sm:px-4 sm:text-sm"
-            href="#menu"
-            aria-label={`View menu and cart, ${cartCount} items in cart`}
+          <button
+            type="button"
+            onClick={() => setCartExpanded(true)}
+            className="tactile-press inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-[#EAE6DF] bg-white px-3 text-xs font-semibold text-[#1C1917] transition-colors hover:bg-[#FAF9F6] sm:px-4 sm:text-sm"
+            aria-label={`Open your order, ${cartCount} items in cart`}
           >
-            <ShoppingBag aria-hidden="true" size={15} className="text-[#D97706]" />
-            <span>Your order</span>
+            <ShoppingBag aria-hidden="true" size={15} className="shrink-0 text-[#D97706]" />
+            <span className="hidden sm:inline">Your order</span>
+            <span className="sm:hidden">Order</span>
             <span
               key={cartCount}
               className="animate-badge-pop grid min-w-5 place-items-center rounded-full bg-[#1C1917] px-1.5 py-0.5 text-[11px] font-bold text-white"
             >
               {cartCount}
             </span>
-          </a>
+          </button>
         </div>
         </div>
       </header>
 
       {/* Asymmetric Bento Hero Grid */}
-      <section className="mx-auto grid w-full max-w-7xl gap-5 px-4 pt-6 pb-6 sm:px-6 lg:grid-cols-[1.12fr_0.88fr] lg:items-stretch lg:px-8 lg:pt-8">
+      <section className="mx-auto grid w-full max-w-7xl gap-5 px-4 pt-6 pb-6 sm:px-6 lg:grid-cols-[1.12fr_0.88fr] lg:items-start lg:px-8 lg:pt-8">
         {/* Left Bento Card: Main Hero */}
         <div
           id="about"
-          className="flex flex-col justify-between rounded-3xl border border-[#EAE6DF] bg-white p-6 shadow-[0_8px_30px_-24px_rgba(28,25,23,0.22)] sm:p-8"
+          className="scroll-mt-24 flex flex-col justify-between rounded-3xl border border-[#EAE6DF] bg-white p-6 shadow-[0_8px_30px_-24px_rgba(28,25,23,0.22)] sm:p-8"
         >
           <div>
             <div className="mb-5 flex flex-wrap items-center gap-2">
@@ -603,7 +693,7 @@ export default function CustomerMenuPreview({
         </div>
 
         {/* Right Bento Card: Interactive Live Floor Plan */}
-        <LiveFloorPlan tables={availableTables} address={settings.address} />
+        <LiveFloorPlan tables={availableTables} />
       </section>
 
       <FeaturedMenuCarousel items={items} onSelectItem={setSelectedItem} />
@@ -615,7 +705,7 @@ export default function CustomerMenuPreview({
 
       <section
         id="menu"
-        className="mx-auto w-full max-w-7xl flex-1 px-5 pb-20 pt-10 sm:px-8 sm:pt-14"
+        className="scroll-mt-24 mx-auto w-full max-w-7xl flex-1 px-5 pb-20 pt-10 sm:px-8 sm:pt-14"
       >
         <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
           <div>
@@ -647,7 +737,10 @@ export default function CustomerMenuPreview({
           </label>
         </div>
 
-        <div className="mt-8 flex gap-2 overflow-x-auto pb-2" aria-label="Menu categories">
+        <div
+          className="no-scrollbar mt-8 flex gap-2 overflow-x-auto pb-2"
+          aria-label="Menu categories"
+        >
           {categoryTabs.map((category) => {
             const isActive = activeCategory === category;
 
@@ -685,7 +778,7 @@ export default function CustomerMenuPreview({
                       type="button"
                       onClick={() => setSelectedItem(item)}
                       aria-label={`View details for ${item.name}`}
-                      className="h-[72px] w-[92px] shrink-0 overflow-hidden rounded-[11px] bg-[#efeee6]"
+                      className="aspect-square w-[76px] shrink-0 overflow-hidden rounded-xl bg-[#FAF9F6]"
                     >
                       {item.image_url ? (
                         <img
@@ -710,7 +803,7 @@ export default function CustomerMenuPreview({
                       onClick={() => setSelectedItem(item)}
                       className="min-w-0 flex-1 text-left"
                     >
-                      <h3 className="truncate text-[15px] font-semibold text-[#263d32]">
+                      <h3 className="line-clamp-2 text-[15px] leading-snug font-semibold text-[#1C1917]">
                         {item.name}
                       </h3>
                       {item.description ? (
@@ -787,7 +880,7 @@ export default function CustomerMenuPreview({
                       type="button"
                       onClick={() => setSelectedItem(item)}
                       aria-label={`Preview ${item.name}`}
-                      className="relative grid h-36 w-full place-items-center overflow-hidden rounded-2xl bg-[#efeee6] text-left"
+                      className="relative grid aspect-[4/3] w-full place-items-center overflow-hidden rounded-2xl bg-[#FAF9F6] text-left"
                     >
                       {item.image_url ? (
                         <img
@@ -829,7 +922,7 @@ export default function CustomerMenuPreview({
                         ) : null}
                       </button>
 
-                      <div className="mt-4 flex items-center justify-between gap-2">
+                      <div className="mt-auto flex items-center justify-between gap-2 pt-4">
                         <button
                           type="button"
                           onClick={() => setSelectedItem(item)}
@@ -902,129 +995,148 @@ export default function CustomerMenuPreview({
         )}
 
         {cartExpanded && (
-          <section
-            className="mt-8 rounded-3xl border border-[#263d32]/10 bg-white p-5 sm:p-7"
+          <div
+            className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-0 backdrop-blur-xs sm:items-stretch sm:justify-end"
+            role="dialog"
+            aria-modal="true"
             aria-label="Your order"
+            onClick={(event) => {
+              if (event.target === event.currentTarget) {
+                setCartExpanded(false);
+              }
+            }}
           >
-            <div className="flex items-center justify-between gap-4">
-              <div>
-                <p className="text-xs font-semibold tracking-widest text-[#b46b33] uppercase">
-                  Order selection
-                </p>
-                <h3 className="mt-1 text-xl font-semibold text-[#263d32]">
-                  Your order
-                </h3>
-              </div>
-              <button
-                type="button"
-                className="grid size-9 place-items-center rounded-full hover:bg-secondary"
-                onClick={() => setCartExpanded(false)}
-                aria-label="Close order summary"
-              >
-                <X aria-hidden="true" size={18} />
-              </button>
-            </div>
-
-            {cartItems.length > 0 ? (
-              <div className="mt-5 divide-y divide-border">
-                {cartItems.map((item) => (
-                  <div
-                    key={item.id}
-                    className="flex items-center justify-between gap-4 py-4"
-                  >
-                    <div>
-                      <p className="font-medium text-[#263d32]">{item.name}</p>
-                      <p className="mt-1 text-sm text-muted-foreground">
-                        {pesoFormatter.format(item.price)} each
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          submissionIdRef.current = null;
-                          setServeLater((current) => ({
-                            ...current,
-                            [item.id]: !current[item.id],
-                          }));
-                        }}
-                        className={`mt-2 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition ${
-                          serveLater[item.id]
-                            ? "border-[#b46b33]/40 bg-[#b46b33]/10 text-[#8a4d1f]"
-                            : "border-border bg-secondary/60 text-muted-foreground hover:text-foreground"
-                        }`}
-                      >
-                        <Clock3 aria-hidden="true" size={11} />
-                        {serveLater[item.id] ? "Serve later (Dessert)" : "Serve now"}
-                      </button>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <button
-                        type="button"
-                        onClick={() => changeQuantity(item.id, -1)}
-                        className="grid size-8 place-items-center rounded-full border border-border hover:bg-secondary"
-                        aria-label={`Remove one ${item.name}`}
-                      >
-                        <Minus aria-hidden="true" size={14} />
-                      </button>
-                      <span className="w-4 text-center text-sm font-medium">
-                        {cart[item.id]}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => changeQuantity(item.id, 1)}
-                        className="grid size-8 place-items-center rounded-full border border-border hover:bg-secondary"
-                        aria-label={`Add one ${item.name}`}
-                      >
-                        <Plus aria-hidden="true" size={14} />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-                <div className="flex items-center justify-between pt-4 font-semibold text-[#263d32]">
-                  <span>Subtotal</span>
-                  <span>{pesoFormatter.format(cartTotal)}</span>
+            <section className="flex max-h-[88vh] w-full flex-col overflow-hidden rounded-t-3xl border border-[#EAE6DF] bg-white shadow-2xl sm:max-h-screen sm:max-w-md sm:rounded-none sm:rounded-l-3xl">
+              <div className="flex items-center justify-between gap-4 border-b border-[#EAE6DF] px-5 py-4 sm:px-6">
+                <div>
+                  <p className="text-[11px] font-semibold tracking-widest text-[#D97706] uppercase">
+                    Order selection
+                  </p>
+                  <h3 className="mt-0.5 text-xl font-semibold text-[#1C1917]">
+                    Your order
+                  </h3>
                 </div>
+                <button
+                  type="button"
+                  className="grid size-10 place-items-center rounded-full text-[#57534E] hover:bg-[#FAF9F6]"
+                  onClick={() => setCartExpanded(false)}
+                  aria-label="Close order summary"
+                >
+                  <X aria-hidden="true" size={18} />
+                </button>
+              </div>
 
-                {activeSession ? (
-                  <div className="mt-5 space-y-4 border-t border-border pt-5">
-                    <label className="block space-y-1.5 text-sm font-medium text-[#263d32]">
-                      <span>Order notes (optional)</span>
-                      <input
-                        type="text"
-                        maxLength={300}
-                        value={orderNotes}
-                        onChange={(event) => setOrderNotes(event.target.value)}
-                        placeholder="Allergies, spice level, extra utensils..."
-                        className="h-10 w-full rounded-xl border border-input bg-white px-3 text-sm font-normal outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      />
-                    </label>
-                    <Button
-                      type="button"
-                      disabled={submittingOrder}
-                      onClick={openOrderReview}
-                      className="h-12 w-full rounded-full bg-[#263d32] text-sm font-semibold text-white hover:bg-[#385746]"
-                    >
-                      <Send aria-hidden="true" size={16} />
-                      Place Order · Table {activeSession.tableNumber}
-                    </Button>
+              <div className="flex-1 overflow-y-auto px-5 py-4 sm:px-6">
+                {cartItems.length > 0 ? (
+                  <div className="divide-y divide-[#EAE6DF]">
+                    {cartItems.map((item) => (
+                      <div
+                        key={item.id}
+                        className="flex items-center justify-between gap-4 py-4"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-medium text-[#1C1917]">{item.name}</p>
+                          <p className="mt-0.5 text-sm text-[#57534E]">
+                            {pesoFormatter.format(item.price)} each
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              submissionIdRef.current = null;
+                              setServeLater((current) => ({
+                                ...current,
+                                [item.id]: !current[item.id],
+                              }));
+                            }}
+                            className={`mt-2 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition ${
+                              serveLater[item.id]
+                                ? "border-[#D97706]/40 bg-[#D97706]/10 text-[#B45309]"
+                                : "border-[#EAE6DF] bg-[#FAF9F6] text-[#57534E] hover:text-[#1C1917]"
+                            }`}
+                          >
+                            <Clock3 aria-hidden="true" size={11} />
+                            {serveLater[item.id] ? "Serve later" : "Serve now"}
+                          </button>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2.5">
+                          <button
+                            type="button"
+                            onClick={() => changeQuantity(item.id, -1)}
+                            className="grid size-9 place-items-center rounded-full border border-[#EAE6DF] hover:bg-[#FAF9F6]"
+                            aria-label={`Remove one ${item.name}`}
+                          >
+                            <Minus aria-hidden="true" size={14} />
+                          </button>
+                          <span className="w-5 text-center text-sm font-semibold text-[#1C1917]">
+                            {cart[item.id]}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => changeQuantity(item.id, 1)}
+                            className="grid size-9 place-items-center rounded-full border border-[#EAE6DF] hover:bg-[#FAF9F6]"
+                            aria-label={`Add one ${item.name}`}
+                          >
+                            <Plus aria-hidden="true" size={14} />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 ) : (
-                  <div className="mt-5 flex items-start gap-3 rounded-2xl border border-amber-500/30 bg-amber-50/70 p-4 text-sm text-[#263d32]">
-                    <QrCode aria-hidden="true" size={18} className="mt-0.5 shrink-0 text-[#b46b33]" />
-                    <div>
-                      <p className="font-medium">Scan your table QR to place an order</p>
-                      <p className="mt-0.5 text-xs text-muted-foreground">
-                        Ask restaurant staff to assign your table and share the session QR code.
-                      </p>
-                    </div>
-                  </div>
+                  <p className="rounded-2xl bg-[#FAF9F6] px-4 py-10 text-center text-sm text-[#57534E]">
+                    Your cart is empty. Add a dish from the menu to get started.
+                  </p>
                 )}
               </div>
-            ) : (
-              <p className="mt-5 rounded-2xl bg-[#f5f4ee] px-4 py-6 text-center text-sm text-muted-foreground">
-                Your cart is empty. Add a dish from the menu above.
-              </p>
-            )}
-          </section>
+
+              {cartItems.length > 0 ? (
+                <div className="space-y-4 border-t border-[#EAE6DF] bg-[#FAF9F6]/70 px-5 py-4 sm:px-6">
+                  <div className="flex items-center justify-between text-base font-bold text-[#1C1917]">
+                    <span>Subtotal</span>
+                    <span>{pesoFormatter.format(cartTotal)}</span>
+                  </div>
+
+                  {activeSession ? (
+                    <div className="space-y-3">
+                      <label className="block space-y-1.5 text-xs font-semibold text-[#1C1917]">
+                        <span>Order notes (optional)</span>
+                        <input
+                          type="text"
+                          maxLength={300}
+                          value={orderNotes}
+                          onChange={(event) => setOrderNotes(event.target.value)}
+                          placeholder="Allergies, spice level, extra utensils..."
+                          className="h-10 w-full rounded-xl border border-[#EAE6DF] bg-white px-3 text-sm font-normal outline-none focus-visible:ring-2 focus-visible:ring-[#D97706]/40"
+                        />
+                      </label>
+                      <Button
+                        type="button"
+                        disabled={submittingOrder}
+                        onClick={() => {
+                          setCartExpanded(false);
+                          openOrderReview();
+                        }}
+                        className="h-11 w-full rounded-full bg-[#1C1917] text-sm font-semibold text-white hover:bg-[#292524]"
+                      >
+                        <Send aria-hidden="true" size={16} />
+                        Place Order · {formatTableLabel(activeSession.tableNumber)}
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="flex items-start gap-3 rounded-2xl border border-[#D97706]/30 bg-[#FEF3C7]/60 p-3.5 text-xs text-[#1C1917]">
+                      <QrCode aria-hidden="true" size={18} className="mt-0.5 shrink-0 text-[#D97706]" />
+                      <div>
+                        <p className="font-semibold">Scan your table QR to place an order</p>
+                        <p className="mt-0.5 text-[#57534E]">
+                          Ask restaurant staff to assign your table and scan the table QR code.
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ) : null}
+            </section>
+          </div>
         )}
       </section>
 
@@ -1071,6 +1183,11 @@ export default function CustomerMenuPreview({
           role="dialog"
           aria-modal="true"
           aria-label="Review your order"
+          onClick={(event) => {
+            if (event.target === event.currentTarget && !submittingOrder) {
+              setReviewOpen(false);
+            }
+          }}
         >
           <div className="flex max-h-[88vh] w-full max-w-lg flex-col overflow-hidden rounded-3xl border border-border bg-white shadow-2xl">
             <div className="flex items-start justify-between gap-4 border-b border-border px-6 py-4">
@@ -1106,7 +1223,7 @@ export default function CustomerMenuPreview({
                         <strong>{cart[item.id]}×</strong> {item.name}
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        {serveLater[item.id] ? "Serve later (Dessert)" : "Serve now"}
+                        {serveLater[item.id] ? "Serve later" : "Serve now"}
                       </p>
                     </div>
                     <span className="font-semibold text-[#263d32]">
@@ -1168,17 +1285,17 @@ export default function CustomerMenuPreview({
       ) : null}
 
       {/* Mobile Floating Action Button (FAB) for one-tap QR scanning */}
-      <button
-        type="button"
-        onClick={() => setQrOpen(true)}
-        aria-label="Scan Table QR"
-        className={`tactile-press fixed right-4 z-30 inline-flex h-11 items-center gap-2 rounded-full bg-[#1C1917] px-4 text-xs font-semibold text-white shadow-[0_12px_28px_-8px_rgba(28,25,23,0.55)] sm:hidden ${
-          cartCount > 0 ? "bottom-20" : "bottom-5"
-        }`}
-      >
-        <Camera aria-hidden="true" size={15} className="text-[#F59E0B]" />
-        Scan Table QR
-      </button>
+      {!cartExpanded && !reviewOpen && cartCount === 0 ? (
+        <button
+          type="button"
+          onClick={() => setQrOpen(true)}
+          aria-label="Scan Table QR"
+          className="tactile-press fixed right-4 bottom-5 z-30 inline-flex h-11 items-center gap-2 rounded-full bg-[#1C1917] px-4 text-xs font-semibold text-white shadow-[0_12px_28px_-8px_rgba(28,25,23,0.55)] sm:hidden"
+        >
+          <Camera aria-hidden="true" size={15} className="text-[#F59E0B]" />
+          Scan Table QR
+        </button>
+      ) : null}
 
       <QrScannerModal open={qrOpen} onClose={() => setQrOpen(false)} />
 

@@ -22,11 +22,12 @@ const filterTabs: { key: "active" | OrderStatus; label: string }[] = [
   { key: "completed", label: "Completed" },
 ];
 
-function formatElapsed(createdAt: string): string {
-  const diffMinutes = Math.max(
-    0,
-    Math.floor((Date.now() - new Date(createdAt).getTime()) / 60000),
-  );
+function getElapsedMinutes(createdAt: string, nowMs: number): number {
+  return Math.max(0, Math.floor((nowMs - new Date(createdAt).getTime()) / 60000));
+}
+
+function formatElapsed(createdAt: string, nowMs: number): string {
+  const diffMinutes = getElapsedMinutes(createdAt, nowMs);
   if (diffMinutes < 1) {
     return "Just now";
   }
@@ -48,7 +49,15 @@ export function KitchenBoard({
   const router = useRouter();
   const [filter, setFilter] = useState<"active" | OrderStatus>("active");
   const [updatingKey, setUpdatingKey] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const canConfirmPending = hasPermission(profile, "order_confirm");
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setNowMs(Date.now());
+    }, 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const visibleTabs = useMemo(() => {
     if (canConfirmPending) {
@@ -190,11 +199,20 @@ export function KitchenBoard({
             const canAdvanceOrder = orderAction
               ? hasPermission(profile, orderAction.permission)
               : false;
+            const elapsedMins = getElapsedMinutes(order.created_at, nowMs);
+            const isActivePrep =
+              order.status === "accepted" || order.status === "preparing";
+            const urgencyBorder =
+              isActivePrep && elapsedMins >= 25
+                ? "border-rose-400 ring-1 ring-rose-200"
+                : isActivePrep && elapsedMins >= 15
+                  ? "border-amber-400 ring-1 ring-amber-200"
+                  : "border-border";
 
             return (
               <article
                 key={order.id}
-                className="flex flex-col justify-between rounded-2xl border border-border bg-white p-5 shadow-xs"
+                className={`flex flex-col justify-between rounded-2xl border bg-white p-5 shadow-xs ${urgencyBorder}`}
               >
                 <div>
                   <div className="flex items-start justify-between gap-3">
@@ -209,9 +227,17 @@ export function KitchenBoard({
                           {order.order_ref}
                         </span>
                         <span>·</span>
-                        <span className="inline-flex items-center gap-1">
+                        <span
+                          className={`inline-flex items-center gap-1 ${
+                            isActivePrep && elapsedMins >= 25
+                              ? "font-semibold text-rose-700"
+                              : isActivePrep && elapsedMins >= 15
+                                ? "font-semibold text-amber-700"
+                                : ""
+                          }`}
+                        >
                           <Clock3 aria-hidden="true" size={12} />
-                          {formatElapsed(order.created_at)}
+                          {formatElapsed(order.created_at, nowMs)}
                         </span>
                       </p>
                     </div>

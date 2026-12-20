@@ -22,7 +22,7 @@ export default async function StaffPage() {
     () => undefined,
     () => undefined,
   );
-  const [tablesResult, sessionsResult, activeSessionsResult, settings, allOrders, paymentsResult] =
+  const [tablesResult, sessionsResult, activeSessionsResult, settings, allOrders] =
     await Promise.all([
       supabase
         .from("restaurant_tables")
@@ -39,16 +39,23 @@ export default async function StaffPage() {
         .eq("status", "active"),
       getRestaurantSettings(),
       getKitchenOrders(),
-      supabase
-        .from("payments")
-        .select(
-          "dining_session_id, method, amount_due_snapshot, amount_received, change_given, reference_number, recorded_at",
-        ),
     ]);
 
   const activeOrders = allOrders.filter(
     (order) => order.status !== "completed" && order.status !== "cancelled",
   );
+  const relevantSessionIds = Array.from(
+    new Set(allOrders.map((order) => order.dining_session_id)),
+  );
+  const paymentsResult =
+    relevantSessionIds.length > 0
+      ? await supabase
+          .from("payments")
+          .select(
+            "dining_session_id, method, amount_due_snapshot, amount_received, change_given, reference_number, recorded_at",
+          )
+          .in("dining_session_id", relevantSessionIds)
+      : { data: [], error: null };
   const paidPayments = (paymentsResult.data ?? []).map((p) => ({
     dining_session_id: p.dining_session_id,
     method: p.method,

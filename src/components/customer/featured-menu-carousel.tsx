@@ -105,7 +105,7 @@ export function FeaturedMenuCarousel({
             type="button"
             onClick={() => scrollByCard(-1)}
             aria-label="Previous featured dish"
-            className="grid size-9 place-items-center rounded-full border border-border bg-white text-[#263d32] transition-colors hover:bg-secondary"
+            className="grid size-11 place-items-center rounded-full border border-[#EAE6DF] bg-white text-[#1C1917] transition-colors hover:bg-[#FAF9F6]"
           >
             <ChevronLeft aria-hidden="true" size={16} />
           </button>
@@ -113,7 +113,7 @@ export function FeaturedMenuCarousel({
             type="button"
             onClick={() => scrollByCard(1)}
             aria-label="Next featured dish"
-            className="grid size-9 place-items-center rounded-full border border-border bg-white text-[#263d32] transition-colors hover:bg-secondary"
+            className="grid size-11 place-items-center rounded-full border border-[#EAE6DF] bg-white text-[#1C1917] transition-colors hover:bg-[#FAF9F6]"
           >
             <ChevronRight aria-hidden="true" size={16} />
           </button>
@@ -139,7 +139,7 @@ export function FeaturedMenuCarousel({
             onClick={() => onSelectItem(item)}
             className="flex w-[264px] shrink-0 snap-start items-center gap-3 rounded-2xl border border-[#263d32]/10 bg-white p-2.5 text-left shadow-xs transition-colors active:bg-secondary/50"
           >
-            <div className="h-[68px] w-[88px] shrink-0 overflow-hidden rounded-[10px] bg-[#efeee6]">
+            <div className="aspect-square w-[76px] shrink-0 overflow-hidden rounded-xl bg-[#FAF9F6]">
               {item.image_url ? (
                 <img
                   src={item.image_url}
@@ -201,7 +201,7 @@ export function FeaturedMenuCarousel({
               onClick={() => onSelectItem(item)}
               className="flex w-[290px] shrink-0 items-center gap-3.5 rounded-2xl border border-[#263d32]/10 bg-white p-3 text-left shadow-[0_8px_24px_-18px_rgba(38,61,50,0.45)] transition-transform hover:-translate-y-0.5 hover:border-[#263d32]/25"
             >
-              <div className="h-[74px] w-[96px] shrink-0 overflow-hidden rounded-[11px] bg-[#efeee6]">
+              <div className="aspect-square w-[80px] shrink-0 overflow-hidden rounded-xl bg-[#FAF9F6]">
                 {item.image_url ? (
                   <img
                     src={item.image_url}

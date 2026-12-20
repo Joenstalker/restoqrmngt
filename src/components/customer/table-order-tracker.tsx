@@ -6,6 +6,7 @@ import {
   Clock3,
   CreditCard,
   Receipt,
+  Smartphone,
   UtensilsCrossed,
 } from "lucide-react";
 import Link from "next/link";
@@ -19,6 +20,11 @@ import {
 } from "@/lib/orders/transitions";
 import { orderStatuses, type OrderRecord } from "@/lib/orders/types";
 import { createClient } from "@/lib/supabase/browser";
+
+function formatTableLabel(tableNumber: string): string {
+  const trimmed = tableNumber.trim();
+  return /^table\s+/i.test(trimmed) ? trimmed : `Table ${trimmed}`;
+}
 
 const pesoFormatter = new Intl.NumberFormat("en-PH", {
   style: "currency",
@@ -123,10 +129,10 @@ export function TableOrderTracker({
         <div>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-900">
             <CheckCircle2 aria-hidden="true" size={14} />
-            Active session · Table {tableNumber}
+            Active session · {formatTableLabel(tableNumber)}
           </span>
           <p className="mt-2 text-sm text-muted-foreground">
-            Orders placed at Table {tableNumber} update here automatically.
+            Orders placed at {formatTableLabel(tableNumber)} update here automatically.
           </p>
         </div>
 
@@ -278,7 +284,7 @@ export function TableOrderTracker({
                     {settings.restaurant_name} — Receipt
                   </h2>
                   <p className="text-xs text-muted-foreground">
-                    Table {tableNumber} · Session #{sessionId.slice(0, 8).toUpperCase()}
+                    {formatTableLabel(tableNumber)} · Session #{sessionId.slice(0, 8).toUpperCase()}
                   </p>
                 </div>
               </div>
@@ -316,24 +322,33 @@ export function TableOrderTracker({
               </p>
               <p className="mt-1 text-sm text-muted-foreground">
                 When you are ready to settle your bill, proceed to the Reception /
-                Cashier counter with <strong>Table {tableNumber}</strong> and choose:
+                Cashier counter with <strong>{formatTableLabel(tableNumber)}</strong> and choose:
               </p>
-              <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
+              <div className="mt-3 grid gap-2.5 sm:grid-cols-3">
                 <div className="flex items-center gap-3 rounded-xl bg-white p-3">
-                  <Banknote aria-hidden="true" size={20} className="text-emerald-700" />
+                  <Banknote aria-hidden="true" size={20} className="shrink-0 text-emerald-700" />
                   <div>
-                    <p className="text-sm font-semibold text-[#263d32]">Cash</p>
+                    <p className="text-sm font-semibold text-[#1C1917]">Cash</p>
                     <p className="text-xs text-muted-foreground">
-                      Pay directly at the counter or to your server
+                      Pay at the counter or to your server
                     </p>
                   </div>
                 </div>
                 <div className="flex items-center gap-3 rounded-xl bg-white p-3">
-                  <CreditCard aria-hidden="true" size={20} className="text-[#b46b33]" />
+                  <CreditCard aria-hidden="true" size={20} className="shrink-0 text-[#D97706]" />
                   <div>
-                    <p className="text-sm font-semibold text-[#263d32]">Card</p>
+                    <p className="text-sm font-semibold text-[#1C1917]">Card</p>
                     <p className="text-xs text-muted-foreground">
-                      Tap or swipe your card at the Reception terminal
+                      Tap or swipe at Reception
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3 rounded-xl bg-white p-3">
+                  <Smartphone aria-hidden="true" size={20} className="shrink-0 text-sky-600" />
+                  <div>
+                    <p className="text-sm font-semibold text-[#1C1917]">GCash</p>
+                    <p className="text-xs text-muted-foreground">
+                      Scan &amp; show reference at Reception
                     </p>
                   </div>
                 </div>

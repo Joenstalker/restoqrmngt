@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { MapPin } from "lucide-react";
 import type { PublicTableSummary } from "@/lib/menu/types";
 
 const STATUS_META = {
@@ -27,15 +26,27 @@ const STATUS_META = {
 
 function formatTableLabel(tableNumber: string): string {
   const cleaned = tableNumber.replace(/^table\s*/i, "").trim();
-  return /^T\d+/i.test(cleaned) ? cleaned.toUpperCase() : `T${cleaned}`;
+  if (/^\d+[a-z]?$/i.test(cleaned)) {
+    return `T${cleaned.toUpperCase()}`;
+  }
+  if (/^T\d+/i.test(cleaned)) {
+    return cleaned.toUpperCase();
+  }
+  if (/^vip\b/i.test(cleaned)) {
+    return cleaned.replace(/^vip\s+table\s+/i, "VIP ");
+  }
+  return cleaned;
+}
+
+function formatFullTableName(tableNumber: string): string {
+  const trimmed = tableNumber.trim();
+  return /table/i.test(trimmed) ? trimmed : `Table ${trimmed}`;
 }
 
 export function LiveFloorPlan({
   tables,
-  address,
 }: {
   tables: PublicTableSummary[];
-  address: string;
 }) {
   const [selectedTableId, setSelectedTableId] = useState<string | null>(null);
 
@@ -46,12 +57,10 @@ export function LiveFloorPlan({
   const selectedTable =
     tables.find((table) => table.id === selectedTableId) ?? null;
 
-  const mapsHref = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
-
   return (
     <div
       id="tables"
-      className="flex h-full flex-col justify-between rounded-3xl border border-[#EAE6DF] bg-white p-5 shadow-[0_8px_30px_-24px_rgba(28,25,23,0.22)] sm:p-6"
+      className="scroll-mt-24 flex flex-col justify-between rounded-3xl border border-[#EAE6DF] bg-white p-5 shadow-[0_8px_30px_-24px_rgba(28,25,23,0.22)] sm:p-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
@@ -94,8 +103,8 @@ export function LiveFloorPlan({
                       prev === table.id ? null : table.id,
                     )
                   }
-                  title={`Table ${table.table_number}: ${meta.label}`}
-                  aria-label={`Table ${table.table_number}, ${meta.label}`}
+                  title={`${formatFullTableName(table.table_number)}: ${meta.label}`}
+                  aria-label={`${formatFullTableName(table.table_number)}, ${meta.label}`}
                   className={`tactile-press group relative flex flex-col items-center justify-center rounded-2xl border px-2 py-3.5 transition-transform hover:-translate-y-0.5 ${
                     meta.ring
                   } ${
@@ -111,7 +120,7 @@ export function LiveFloorPlan({
                   />
                   <div className="flex items-center gap-1.5">
                     <span className={`size-2 rounded-full ${meta.dot}`} />
-                    <span className="text-xs font-bold tracking-tight text-[#1C1917]">
+                    <span className="max-w-full truncate text-xs font-bold tracking-tight text-[#1C1917]">
                       {shortLabel}
                     </span>
                   </div>
@@ -137,9 +146,7 @@ export function LiveFloorPlan({
         {selectedTable ? (
           <div className="relative mt-3 flex items-center justify-between rounded-xl border border-[#EAE6DF] bg-white px-3 py-2 text-xs">
             <span className="font-semibold text-[#1C1917]">
-              {/^table\s+/i.test(selectedTable.table_number)
-                ? selectedTable.table_number
-                : `Table ${selectedTable.table_number}`}
+              {formatFullTableName(selectedTable.table_number)}
             </span>
             <span className="text-[#57534E]">
               {STATUS_META[selectedTable.status ?? "available"].label === "Open"
@@ -157,7 +164,7 @@ export function LiveFloorPlan({
         <div className="flex flex-wrap items-center gap-3">
           <span className="inline-flex items-center gap-1.5">
             <span className="size-2 rounded-full bg-[#16A34A]" />
-            Available
+            Open
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="size-2 rounded-full bg-[#D97706]" />
@@ -168,16 +175,9 @@ export function LiveFloorPlan({
             Occupied
           </span>
         </div>
-
-        <a
-          href={mapsHref}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex items-center gap-1.5 rounded-full border border-[#EAE6DF] bg-[#FAF9F6] px-2.5 py-1 font-medium text-[#1C1917] transition-colors hover:border-[#D97706]/50"
-        >
-          <MapPin aria-hidden="true" size={12} className="text-[#D97706]" />
-          <span className="max-w-[190px] truncate">{address}</span>
-        </a>
+        <span className="text-[11px] font-medium text-[#57534E]">
+          Updates live
+        </span>
       </div>
     </div>
   );

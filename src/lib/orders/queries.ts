@@ -144,15 +144,35 @@ export async function getKitchenOrders(): Promise<OrderRecord[]> {
   await connection();
   const supabase = await createClient();
 
-  const { data: orders, error: ordersError } = await supabase
-    .from("orders")
-    .select(
-      "id, order_ref, dining_session_id, status, notes, cancel_reason, created_at, updated_at",
-    )
-    .order("created_at", { ascending: true })
-    .limit(100);
+  const [activeResult, recentDoneResult] = await Promise.all([
+    supabase
+      .from("orders")
+      .select(
+        "id, order_ref, dining_session_id, status, notes, cancel_reason, created_at, updated_at",
+      )
+      .not("status", "in", "(completed,cancelled)")
+      .order("created_at", { ascending: true })
+      .limit(200),
+    supabase
+      .from("orders")
+      .select(
+        "id, order_ref, dining_session_id, status, notes, cancel_reason, created_at, updated_at",
+      )
+      .in("status", ["completed", "cancelled"])
+      .order("updated_at", { ascending: false })
+      .limit(40),
+  ]);
 
-  if (ordersError || !orders || orders.length === 0) {
+  if (activeResult.error) {
+    console.error("[getKitchenOrders] active orders error:", activeResult.error.message);
+  }
+  if (recentDoneResult.error) {
+    console.error("[getKitchenOrders] recent done orders error:", recentDoneResult.error.message);
+  }
+
+  const orders = [...(activeResult.data ?? []), ...(recentDoneResult.data ?? [])];
+
+  if (orders.length === 0) {
     return [];
   }
 
