@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import {
   Check,
   Copy,
@@ -54,6 +54,25 @@ export function TableOperations({
   const [copiedLink, setCopiedLink] = useState(false);
   const [isPending, startTransition] = useTransition();
 
+  useEffect(() => {
+    if (!tables.some((table) => table.status === "occupied")) {
+      return;
+    }
+
+    const supabase = createClient();
+    const interval = window.setInterval(() => {
+      void supabase.rpc("release_expired_table_sessions").then(({ data, error }) => {
+        if (!error && typeof data === "number" && data > 0) {
+          router.refresh();
+        }
+      });
+    }, 60_000);
+
+    return () => {
+      window.clearInterval(interval);
+    };
+  }, [router, tables]);
+
   function createTable() {
     startTransition(async () => {
       const result = await createRestaurantTableAction(tableNumber);
@@ -90,10 +109,9 @@ export function TableOperations({
 
     setSavingExpiry(true);
     const supabase = createClient();
-    const { error } = await supabase
-      .from("restaurant_settings")
-      .update({ qr_idle_expiry_minutes: minutes })
-      .eq("id", 1);
+    const { error } = await supabase.rpc("update_qr_idle_expiry", {
+      p_minutes: minutes,
+    });
     setSavingExpiry(false);
 
     if (error) {

@@ -31,6 +31,11 @@ export default async function AdminOverviewPage() {
   const profile = await requirePermission("view_overview");
   const supabase = await createClient();
 
+  await supabase.rpc("release_expired_table_sessions").then(
+    () => undefined,
+    () => undefined,
+  );
+
   const [tablesResult, sessionsResult, staffResult] = await Promise.all([
     supabase.from("restaurant_tables").select("status"),
     supabase

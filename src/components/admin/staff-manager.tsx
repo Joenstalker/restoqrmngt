@@ -8,6 +8,7 @@ import { z } from "zod";
 import {
   appPermissions,
   appRoles,
+  defaultRolePermissions,
   permissionDetails,
   type AppPermission,
   type AppRole,
@@ -36,6 +37,7 @@ const permissionGroups: {
       "order_confirm",
       "order_cancel",
       "order_serve",
+      "order_payment",
       "order_complete",
     ],
   },
@@ -597,6 +599,16 @@ export function StaffManager({ profiles }: { profiles: AdminStaffProfile[] }) {
                   {draftPermissions.length} of {appPermissions.length} permissions enabled
                 </span>
                 <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={savingRbac}
+                    onClick={() =>
+                      setDraftPermissions([...defaultRolePermissions[rbacProfile.role]])
+                    }
+                    className="rounded-lg border border-border bg-white px-2.5 py-1 text-xs font-medium hover:bg-secondary disabled:opacity-60"
+                  >
+                    Role defaults
+                  </button>
                   <button
                     type="button"
                     disabled={savingRbac}

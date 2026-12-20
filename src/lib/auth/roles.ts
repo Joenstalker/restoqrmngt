@@ -15,6 +15,7 @@ export const appPermissions = [
   "order_prepare",
   "order_ready",
   "order_serve",
+  "order_payment",
   "order_complete",
 ] as const;
 
@@ -72,6 +73,10 @@ export const permissionDetails: Record<
     label: "Order: Mark served",
     description: "Mark ready orders as served to the customer's table.",
   },
+  order_payment: {
+    label: "Order: Record payment",
+    description: "Record Cash or Card payments for dining sessions.",
+  },
   order_complete: {
     label: "Order: Complete & release table",
     description: "Complete served orders and auto-release the table for new guests.",
@@ -86,6 +91,7 @@ export const defaultRolePermissions: Record<AppRole, readonly AppPermission[]> =
     "order_confirm",
     "order_cancel",
     "order_serve",
+    "order_payment",
     "order_complete",
   ],
   kitchen: ["view_kitchen", "order_prepare", "order_ready"],

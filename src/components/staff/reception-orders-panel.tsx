@@ -578,7 +578,8 @@ export function ReceptionOrdersPanel({
                         {sessionPayment.reference_number || order.order_ref}
                       </span>
                     </div>
-                  ) : hasPermission(profile, "manage_tables") ? (
+                  ) : hasPermission(profile, "order_payment") ||
+                    hasPermission(profile, "manage_tables") ? (
                     <button
                       type="button"
                       disabled={updatingKey === `pay-${order.dining_session_id}`}

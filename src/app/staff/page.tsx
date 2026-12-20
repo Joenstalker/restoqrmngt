@@ -18,6 +18,10 @@ import { requirePermission } from "@/lib/auth/server";
 export default async function StaffPage() {
   const profile = await requirePermission("manage_tables");
   const supabase = await createClient();
+  await supabase.rpc("release_expired_table_sessions").then(
+    () => undefined,
+    () => undefined,
+  );
   const [tablesResult, sessionsResult, activeSessionsResult, settings, allOrders, paymentsResult] =
     await Promise.all([
       supabase

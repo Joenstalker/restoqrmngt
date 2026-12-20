@@ -1,13 +1,13 @@
 "use server";
 
 import { z } from "zod";
-import { requireStaffRole } from "@/lib/auth/server";
+import { requirePermission } from "@/lib/auth/server";
 import { createClient } from "@/lib/supabase/server";
 
 const tableNumberSchema = z.string().trim().min(1).max(20);
 
 export async function createRestaurantTableAction(tableNumber: string) {
-  await requireStaffRole(["admin", "staff"]);
+  await requirePermission("manage_tables");
   const parsed = tableNumberSchema.safeParse(tableNumber);
 
   if (!parsed.success) {
@@ -27,7 +27,7 @@ export async function createRestaurantTableAction(tableNumber: string) {
 }
 
 export async function assignTableAction(tableId: string) {
-  await requireStaffRole(["admin", "staff"]);
+  await requirePermission("manage_tables");
   const parsedId = z.string().uuid().safeParse(tableId);
 
   if (!parsedId.success) {
@@ -55,7 +55,7 @@ export async function updateRestaurantTableAction(
   tableNumber: string,
   status?: "available" | "occupied" | "cleaning",
 ) {
-  await requireStaffRole(["admin", "staff"]);
+  await requirePermission("manage_tables");
   const parsedId = z.string().uuid().safeParse(tableId);
   const parsedNumber = tableNumberSchema.safeParse(tableNumber);
 
@@ -81,7 +81,7 @@ export async function updateRestaurantTableAction(
 }
 
 export async function deleteRestaurantTableAction(tableId: string) {
-  await requireStaffRole(["admin", "staff"]);
+  await requirePermission("manage_tables");
   const parsedId = z.string().uuid().safeParse(tableId);
 
   if (!parsedId.success) {

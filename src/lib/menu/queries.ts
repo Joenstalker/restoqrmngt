@@ -163,6 +163,11 @@ export async function getPublicAvailableTables(): Promise<PublicTableSummary[]> 
   await connection();
   const supabase = await createClient();
 
+  await supabase.rpc("release_expired_table_sessions").then(
+    () => undefined,
+    () => undefined,
+  );
+
   const { data: boardData, error: boardError } = await supabase.rpc(
     "get_public_table_status_board",
   );
