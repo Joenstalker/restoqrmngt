@@ -1,14 +1,11 @@
 "use client";
 
 import { LogOut } from "lucide-react";
-import { useRouter } from "next/navigation";
 import Swal from "sweetalert2";
 import { createClient } from "@/lib/supabase/browser";
 import { cn } from "@/lib/utils";
 
 export function LogoutButton({ className }: { className?: string }) {
-  const router = useRouter();
-
   async function logout() {
     const { error } = await createClient().auth.signOut();
     if (error) {
@@ -20,8 +17,7 @@ export function LogoutButton({ className }: { className?: string }) {
       return;
     }
 
-    router.replace("/login");
-    router.refresh();
+    window.location.replace("/");
   }
 
   return (
