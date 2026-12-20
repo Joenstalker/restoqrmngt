@@ -17,7 +17,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import {
+  hasAnyPermission,
   hasPermission,
+  menuAccessPermissions,
   type AppPermission,
   type UserProfile,
 } from "@/lib/auth/roles";
@@ -28,7 +30,7 @@ import { LogoutButton } from "./logout-button";
 type NavItem = {
   href: string;
   label: string;
-  permission?: AppPermission;
+  permission?: AppPermission | readonly AppPermission[];
   icon: typeof LayoutDashboard;
 };
 
@@ -60,7 +62,7 @@ const navItems: NavItem[] = [
   {
     href: "/admin/menu",
     label: "Menu management",
-    permission: "manage_menu",
+    permission: menuAccessPermissions,
     icon: Utensils,
   },
   {
@@ -98,9 +100,15 @@ export function DashboardShell({
   const pathname = usePathname();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
-  const visibleNavItems = navItems.filter(
-    (item) => !item.permission || hasPermission(profile, item.permission),
-  );
+  const visibleNavItems = navItems.filter((item) => {
+    if (!item.permission) {
+      return true;
+    }
+    if (Array.isArray(item.permission)) {
+      return hasAnyPermission(profile, item.permission);
+    }
+    return hasPermission(profile, item.permission as AppPermission);
+  });
 
   const initials = profile.full_name
     .split(" ")

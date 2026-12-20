@@ -1,9 +1,10 @@
 import { MenuManager } from "@/components/admin/menu-manager";
-import { requirePermission } from "@/lib/auth/server";
+import { menuAccessPermissions } from "@/lib/auth/roles";
+import { requireAnyPermission } from "@/lib/auth/server";
 import { getMenuData } from "@/lib/menu/queries";
 
 export default async function AdminMenuPage() {
-  await requirePermission("manage_menu");
+  const profile = await requireAnyPermission(menuAccessPermissions);
   const { categories, items } = await getMenuData({ includeInactive: true });
 
   return (
@@ -17,7 +18,11 @@ export default async function AdminMenuPage() {
           Add categories, upload real dish photos, update prices, and control item availability.
         </p>
       </header>
-      <MenuManager initialCategories={categories} initialItems={items} />
+      <MenuManager
+        initialCategories={categories}
+        initialItems={items}
+        profile={profile}
+      />
     </div>
   );
 }

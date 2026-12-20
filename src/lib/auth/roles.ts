@@ -8,6 +8,11 @@ export const appPermissions = [
   "manage_tables",
   "view_kitchen",
   "manage_menu",
+  "menu_view",
+  "menu_create",
+  "menu_edit",
+  "menu_availability",
+  "menu_delete",
   "manage_settings",
   "view_reports",
   "order_confirm",
@@ -42,8 +47,28 @@ export const permissionDetails: Record<
     description: "View and update incoming food preparation orders.",
   },
   manage_menu: {
-    label: "Menu management",
-    description: "Create, edit, and upload images for menu items.",
+    label: "Menu management (full legacy)",
+    description: "Legacy full access to menu categories, dishes, and photos.",
+  },
+  menu_view: {
+    label: "Menu: View management",
+    description: "Open the Menu Management page and view hidden or sold-out dishes.",
+  },
+  menu_create: {
+    label: "Menu: Add dishes & categories",
+    description: "Create new menu categories, dishes, and upload dish photos.",
+  },
+  menu_edit: {
+    label: "Menu: Edit dishes & categories",
+    description: "Edit dish details, prices, photos, and toggle category visibility.",
+  },
+  menu_availability: {
+    label: "Menu: Toggle sold out / active",
+    description: "Mark dishes as available, sold out, hidden, or active.",
+  },
+  menu_delete: {
+    label: "Menu: Delete dishes & categories",
+    description: "Permanently delete unused menu items and categories.",
   },
   manage_settings: {
     label: "Restaurant settings",
@@ -129,6 +154,22 @@ export function hasPermission(
   return profile.permissions.includes(permission);
 }
 
+export const menuAccessPermissions: readonly AppPermission[] = [
+  "manage_menu",
+  "menu_view",
+  "menu_create",
+  "menu_edit",
+  "menu_availability",
+  "menu_delete",
+];
+
+export function hasAnyPermission(
+  profile: Pick<UserProfile, "role" | "is_active" | "permissions">,
+  permissions: readonly AppPermission[],
+): boolean {
+  return permissions.some((permission) => hasPermission(profile, permission));
+}
+
 export function getHomeForProfile(profile: UserProfile): string {
   if (hasPermission(profile, "view_overview")) {
     return "/admin";
@@ -142,7 +183,7 @@ export function getHomeForProfile(profile: UserProfile): string {
   if (hasPermission(profile, "manage_staff")) {
     return "/admin/staff";
   }
-  if (hasPermission(profile, "manage_menu")) {
+  if (hasAnyPermission(profile, menuAccessPermissions)) {
     return "/admin/menu";
   }
   if (hasPermission(profile, "manage_settings")) {

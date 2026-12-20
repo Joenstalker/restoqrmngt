@@ -13,6 +13,7 @@ import {
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import Swal from "sweetalert2";
+import { hasPermission, type UserProfile } from "@/lib/auth/roles";
 import type { MenuCategory, MenuItem } from "@/lib/menu/types";
 import { createClient } from "@/lib/supabase/browser";
 
@@ -41,11 +42,24 @@ function toSlug(value: string): string {
 export function MenuManager({
   initialCategories,
   initialItems,
+  profile,
 }: {
   initialCategories: MenuCategory[];
   initialItems: MenuItem[];
+  profile: UserProfile;
 }) {
   const router = useRouter();
+  const canCreateMenu =
+    hasPermission(profile, "menu_create") ||
+    hasPermission(profile, "manage_menu");
+  const canEditMenu =
+    hasPermission(profile, "menu_edit") ||
+    hasPermission(profile, "manage_menu");
+  const canToggleAvailability =
+    hasPermission(profile, "menu_availability") || canEditMenu;
+  const canDeleteMenu =
+    hasPermission(profile, "menu_delete") ||
+    hasPermission(profile, "manage_menu");
   const [categoryName, setCategoryName] = useState("");
   const [creatingCategory, setCreatingCategory] = useState(false);
 
@@ -150,6 +164,78 @@ export function MenuManager({
       });
       return;
     }
+    router.refresh();
+  }
+
+  async function deleteCategory(category: MenuCategory) {
+    const confirmation = await Swal.fire({
+      icon: "warning",
+      title: `Delete "${category.name}"?`,
+      text: "Categories with existing dishes cannot be deleted.",
+      showCancelButton: true,
+      confirmButtonText: "Delete category",
+      confirmButtonColor: "#b91c1c",
+    });
+    if (!confirmation.isConfirmed) {
+      return;
+    }
+
+    const supabase = createClient();
+    const { error } = await supabase
+      .from("categories")
+      .delete()
+      .eq("id", category.id);
+
+    if (error) {
+      await Swal.fire({
+        icon: "error",
+        title: "Unable to delete category",
+        text:
+          error.code === "23503"
+            ? "Remove or reassign all dishes in this category before deleting it."
+            : error.message,
+      });
+      return;
+    }
+
+    router.refresh();
+  }
+
+  async function deleteMenuItem(item: MenuItem) {
+    const confirmation = await Swal.fire({
+      icon: "warning",
+      title: `Delete "${item.name}"?`,
+      text: "This permanently removes the dish from the menu.",
+      showCancelButton: true,
+      confirmButtonText: "Delete dish",
+      confirmButtonColor: "#b91c1c",
+    });
+    if (!confirmation.isConfirmed) {
+      return;
+    }
+
+    const supabase = createClient();
+    const { error } = await supabase
+      .from("menu_items")
+      .delete()
+      .eq("id", item.id);
+
+    if (error) {
+      await Swal.fire({
+        icon: "error",
+        title: "Unable to delete dish",
+        text:
+          error.code === "23503"
+            ? "This dish has past order history and cannot be deleted. Hide it instead."
+            : error.message,
+      });
+      return;
+    }
+
+    if (item.image_path) {
+      void supabase.storage.from("menu-images").remove([item.image_path]);
+    }
+
     router.refresh();
   }
 
@@ -375,47 +461,65 @@ export function MenuManager({
           Organize your menu into sections such as Mains, Sides, Drinks, or Desserts.
         </p>
 
-        <form
-          onSubmit={createCategory}
-          className="mt-4 flex flex-wrap items-center gap-3"
-        >
-          <input
-            type="text"
-            value={categoryName}
-            onChange={(event) => setCategoryName(event.target.value)}
-            placeholder="New category name (e.g. Mains)"
-            maxLength={80}
-            required
-            className="h-10 min-w-[220px] flex-1 rounded-lg border border-input px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          />
-          <button
-            type="submit"
-            disabled={creatingCategory}
-            className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-60"
+        {canCreateMenu ? (
+          <form
+            onSubmit={createCategory}
+            className="mt-4 flex flex-wrap items-center gap-3"
           >
-            <Plus aria-hidden="true" size={16} />
-            {creatingCategory ? "Adding..." : "Add category"}
-          </button>
-        </form>
+            <input
+              type="text"
+              value={categoryName}
+              onChange={(event) => setCategoryName(event.target.value)}
+              placeholder="New category name (e.g. Mains)"
+              maxLength={80}
+              required
+              className="h-10 min-w-[220px] flex-1 rounded-lg border border-input px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            />
+            <button
+              type="submit"
+              disabled={creatingCategory}
+              className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-60"
+            >
+              <Plus aria-hidden="true" size={16} />
+              {creatingCategory ? "Adding..." : "Add category"}
+            </button>
+          </form>
+        ) : null}
 
         <div className="mt-4 flex flex-wrap gap-2">
           {initialCategories.map((category) => (
-            <button
+            <div
               key={category.id}
-              type="button"
-              onClick={() => toggleCategoryActive(category)}
-              className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium transition ${
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition ${
                 category.is_active
                   ? "border-primary/20 bg-primary/10 text-primary"
                   : "border-border bg-secondary text-muted-foreground line-through"
               }`}
-              title="Click to toggle active/hidden"
             >
-              <span>{category.name}</span>
-              <span className="text-[10px] opacity-70">
-                {category.is_active ? "Active" : "Hidden"}
-              </span>
-            </button>
+              <button
+                type="button"
+                disabled={!canEditMenu}
+                onClick={() => toggleCategoryActive(category)}
+                className="inline-flex items-center gap-2 disabled:cursor-default"
+                title={canEditMenu ? "Click to toggle active/hidden" : undefined}
+              >
+                <span>{category.name}</span>
+                <span className="text-[10px] opacity-70">
+                  {category.is_active ? "Active" : "Hidden"}
+                </span>
+              </button>
+              {canDeleteMenu ? (
+                <button
+                  type="button"
+                  onClick={() => deleteCategory(category)}
+                  aria-label={`Delete category ${category.name}`}
+                  className="ml-0.5 rounded-full p-0.5 text-destructive/80 hover:bg-destructive/10 hover:text-destructive"
+                  title="Delete category"
+                >
+                  <Trash2 aria-hidden="true" size={12} />
+                </button>
+              ) : null}
+            </div>
           ))}
           {initialCategories.length === 0 ? (
             <p className="text-xs text-muted-foreground">
@@ -425,6 +529,7 @@ export function MenuManager({
         </div>
       </section>
 
+      {canCreateMenu ? (
       <section className="rounded-2xl border border-border bg-white p-5">
         <h2 className="text-base font-semibold">Add a menu item</h2>
         <p className="mt-1 text-xs text-muted-foreground">
@@ -556,6 +661,7 @@ export function MenuManager({
           </div>
         </form>
       </section>
+      ) : null}
 
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -628,38 +734,54 @@ export function MenuManager({
                   ) : null}
 
                   <div className="mt-3 flex flex-wrap gap-2 border-t border-border pt-3">
-                    <button
-                      type="button"
-                      onClick={() => openEditModal(item)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium hover:bg-secondary"
-                    >
-                      <Pencil aria-hidden="true" size={12} />
-                      Edit
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => toggleItemAvailability(item)}
-                      className="rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium hover:bg-secondary"
-                    >
-                      {item.is_available ? "Mark sold out" : "Mark available"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => toggleItemActive(item)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium hover:bg-secondary"
-                    >
-                      {item.is_active ? (
-                        <>
-                          <EyeOff aria-hidden="true" size={12} />
-                          Hide
-                        </>
-                      ) : (
-                        <>
-                          <Eye aria-hidden="true" size={12} />
-                          Show
-                        </>
-                      )}
-                    </button>
+                    {canEditMenu ? (
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(item)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium hover:bg-secondary"
+                      >
+                        <Pencil aria-hidden="true" size={12} />
+                        Edit
+                      </button>
+                    ) : null}
+                    {canToggleAvailability ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => toggleItemAvailability(item)}
+                          className="rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium hover:bg-secondary"
+                        >
+                          {item.is_available ? "Mark sold out" : "Mark available"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => toggleItemActive(item)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium hover:bg-secondary"
+                        >
+                          {item.is_active ? (
+                            <>
+                              <EyeOff aria-hidden="true" size={12} />
+                              Hide
+                            </>
+                          ) : (
+                            <>
+                              <Eye aria-hidden="true" size={12} />
+                              Show
+                            </>
+                          )}
+                        </button>
+                      </>
+                    ) : null}
+                    {canDeleteMenu ? (
+                      <button
+                        type="button"
+                        onClick={() => deleteMenuItem(item)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-destructive/30 px-2.5 py-1.5 text-xs font-medium text-destructive hover:bg-destructive/5"
+                      >
+                        <Trash2 aria-hidden="true" size={12} />
+                        Delete
+                      </button>
+                    ) : null}
                   </div>
                 </div>
               </article>

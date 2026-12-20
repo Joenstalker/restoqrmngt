@@ -48,14 +48,26 @@ const permissionGroups: {
     permissions: ["view_kitchen", "order_prepare", "order_ready"],
   },
   {
+    id: "menu",
+    title: "Menu Management",
+    description:
+      "View menu dashboard, add dishes/categories, edit details, toggle availability, and delete items.",
+    permissions: [
+      "menu_view",
+      "menu_create",
+      "menu_edit",
+      "menu_availability",
+      "menu_delete",
+    ],
+  },
+  {
     id: "admin",
     title: "Administration & Configuration",
     description:
-      "Overview, staff accounts, menu management, settings, and reports.",
+      "Overview, staff accounts, restaurant settings, and reports.",
     permissions: [
       "view_overview",
       "manage_staff",
-      "manage_menu",
       "manage_settings",
       "view_reports",
     ],
@@ -77,6 +89,7 @@ export function StaffManager({ profiles }: { profiles: AdminStaffProfile[] }) {
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({
     reception: true,
     kitchen: true,
+    menu: false,
     admin: false,
   });
   const [savingRbac, setSavingRbac] = useState(false);

@@ -5,6 +5,7 @@ import { z } from "zod";
 import {
   appPermissions,
   defaultRolePermissions,
+  hasAnyPermission,
   hasPermission,
   type AppPermission,
   type AppRole,
@@ -125,6 +126,22 @@ export async function requirePermission(
   }
 
   if (!hasPermission(profile, permission)) {
+    redirect("/unauthorized");
+  }
+
+  return profile;
+}
+
+export async function requireAnyPermission(
+  permissions: readonly AppPermission[],
+): Promise<UserProfile> {
+  const profile = await getStaffProfile();
+
+  if (!profile) {
+    redirect("/login");
+  }
+
+  if (!hasAnyPermission(profile, permissions)) {
     redirect("/unauthorized");
   }
 
