@@ -45,9 +45,40 @@ export function TableOrderTracker({
 }) {
   const router = useRouter();
   const [cancellingId, setCancellingId] = useState<string | null>(null);
+  const [sessionEnded, setSessionEnded] = useState(false);
+
+  const billableOrders = orders.filter((order) => order.status !== "cancelled");
+  const allOrdersCompleted =
+    billableOrders.length > 0 &&
+    billableOrders.every((order) => order.status === "completed");
 
   useEffect(() => {
+    let active = true;
     const supabase = createClient();
+
+    // Also poll the session directly because RLS revokes SELECT access in the same
+    // transaction that closes the session, which prevents Postgres Realtime from
+    // delivering the final UPDATE event to the revoked guest device.
+    async function checkSessionActive() {
+      if (!active || document.visibilityState !== "visible") {
+        return;
+      }
+      const { data, error } = await supabase
+        .from("dining_sessions")
+        .select("status")
+        .eq("id", sessionId)
+        .maybeSingle();
+
+      if (!active || error) {
+        return;
+      }
+
+      if (!data || data.status !== "active") {
+        setSessionEnded(true);
+        router.refresh();
+      }
+    }
+
     const channel = supabase
       .channel(`table-orders-${sessionId}`)
       .on(
@@ -73,14 +104,73 @@ export function TableOrderTracker({
           router.refresh();
         },
       )
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "dining_sessions",
+          filter: `id=eq.${sessionId}`,
+        },
+        (payload) => {
+          const nextStatus = (payload.new as { status?: string } | null)?.status;
+          if (nextStatus === "closed") {
+            setSessionEnded(true);
+          }
+          router.refresh();
+        },
+      )
       .subscribe();
 
+    const intervalId = window.setInterval(() => {
+      void checkSessionActive();
+    }, 5000);
+
+    // Refresh when a customer returns to the tab or unlocks their phone (iOS Safari suspends WebSockets).
+    function handleVisibilityOrFocus() {
+      if (document.visibilityState === "visible") {
+        void checkSessionActive();
+        router.refresh();
+      }
+    }
+    window.addEventListener("focus", handleVisibilityOrFocus);
+    document.addEventListener("visibilitychange", handleVisibilityOrFocus);
+
     return () => {
+      active = false;
+      window.clearInterval(intervalId);
+      window.removeEventListener("focus", handleVisibilityOrFocus);
+      document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
       void supabase.removeChannel(channel);
     };
   }, [sessionId, router]);
 
-  const billableOrders = orders.filter((order) => order.status !== "cancelled");
+  if (sessionEnded || allOrdersCompleted) {
+    return (
+      <section className="rounded-2xl border border-emerald-200 bg-white p-8 text-center shadow-xs">
+        <span className="mx-auto grid size-14 place-items-center rounded-full bg-emerald-100 text-emerald-800">
+          <CheckCircle2 aria-hidden="true" size={28} />
+        </span>
+        <h2 className="mt-4 text-xl font-semibold text-[#263d32]">
+          Thank you for dining with us!
+        </h2>
+        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+          Payment has been completed and your session at{" "}
+          <strong>{formatTableLabel(tableNumber)}</strong> has ended. The table is now
+          available for the next guest.
+        </p>
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <Link
+            href="/menu"
+            className="inline-flex h-10 items-center gap-2 rounded-full bg-[#263d32] px-5 text-sm font-medium text-white hover:bg-[#385746]"
+          >
+            <UtensilsCrossed aria-hidden="true" size={15} />
+            Browse menu
+          </Link>
+        </div>
+      </section>
+    );
+  }
   const subtotal = billableOrders.reduce((sum, order) => sum + order.total, 0);
   const progressSteps = orderStatuses.filter((step) => step !== "cancelled");
   const serviceCharge =

@@ -26,11 +26,21 @@ export default async function CustomerTablePage() {
       </h1>
       <div className="mt-5">
         {!activeSession ? (
-          <div className="rounded-2xl border border-border bg-white p-6 text-sm leading-6 text-muted-foreground">
-            <p>
-              No active dining session is linked to this device. Scan the printed QR
-              code on your table to start ordering.
+          <div className="space-y-4 rounded-2xl border border-border bg-white p-6 text-sm leading-6 text-muted-foreground">
+            <p className="font-semibold text-foreground">
+              No active dining session on this device
             </p>
+            <p>
+              If you just settled your bill, thank you for dining with us — your
+              session has ended and the table has been released. To start a new
+              order, scan the printed QR code on your table.
+            </p>
+            <Link
+              href="/menu"
+              className="inline-flex h-10 items-center rounded-full bg-[#263d32] px-5 text-sm font-medium text-white hover:bg-[#385746]"
+            >
+              Browse menu
+            </Link>
           </div>
         ) : (
           <TableOrderTracker

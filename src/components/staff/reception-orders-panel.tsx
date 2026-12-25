@@ -350,10 +350,13 @@ export function ReceptionOrdersPanel({
             <span class="block text-xs font-semibold mb-1">Payment Ref# (auto-linked)</span>
             <input id="pay-ref" type="text" value="${escapeHtml(autoRef)}" class="w-full rounded-lg border px-3 py-2 font-mono" />
           </label>
+          <p class="rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs text-emerald-900">
+            Confirming payment will complete this session&apos;s orders, end the customer&apos;s session, and auto-release ${escapeHtml(order.table_number)} for the next guest.
+          </p>
         </div>
       `,
       showCancelButton: true,
-      confirmButtonText: "Confirm payment",
+      confirmButtonText: "Confirm & release table",
       preConfirm: () => {
         const method = (
           document.getElementById("pay-method") as HTMLSelectElement
@@ -398,11 +401,23 @@ export function ReceptionOrdersPanel({
       return;
     }
 
+    const recordedPayment: SessionPaymentSummary = {
+      dining_session_id: order.dining_session_id,
+      method: formValues.method,
+      amount_due_snapshot: totalDue,
+      amount_received: formValues.received,
+      change_given: Math.max(0, Math.round((formValues.received - totalDue) * 100) / 100),
+      reference_number: formValues.reference,
+      recorded_at: new Date().toISOString(),
+    };
+
+    setReceipt(buildReceiptForOrder(order, recordedPayment));
+
     await Swal.fire({
       icon: "success",
-      title: `Payment recorded (${formValues.method.toUpperCase()})`,
-      text: `Ref#: ${formValues.reference}`,
-      timer: 1500,
+      title: `Payment complete (${formValues.method.toUpperCase()})`,
+      text: `Ref#: ${formValues.reference} · Session closed and table released for the next guest.`,
+      timer: 1800,
       showConfirmButton: false,
     });
     router.refresh();
@@ -455,7 +470,7 @@ export function ReceptionOrdersPanel({
               Active table orders ({orders.length})
             </h2>
             <p className="text-xs text-muted-foreground">
-              Confirm incoming orders, record Cash/Card payment, and complete orders to generate the receipt.
+              Confirm incoming orders and record Cash/Card payment to complete the session, print the receipt, and auto-release the table.
             </p>
           </div>
         </div>
