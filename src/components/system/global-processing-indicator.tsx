@@ -2,24 +2,46 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { BrandWaveBars } from "@/components/system/brand-loader";
 
-const SHOW_DELAY_MS = 350;
-const AUTO_HIDE_MS = 8000;
+const MAX_OVERLAY_DURATION_MS = 1000;
+const DOTS = Array.from({ length: 8 }, (_, index) => index);
+
+function RoundDotSpinner() {
+  return (
+    <div
+      className="relative size-12"
+      aria-hidden="true"
+    >
+      {DOTS.map((index) => {
+        const angle = index * 45;
+        return (
+          <span
+            key={index}
+            className="absolute inset-0 flex justify-center"
+            style={{ transform: `rotate(${angle}deg)` }}
+          >
+            <span
+              className="animate-dot-spinner size-2.5 rounded-full"
+              style={{
+                backgroundColor: index % 2 === 0 ? "#263d32" : "#d97706",
+                animationDelay: `${index * 95}ms`,
+              }}
+            />
+          </span>
+        );
+      })}
+    </div>
+  );
+}
 
 export function GlobalProcessingIndicator() {
   const pathname = usePathname();
   const [visibleForPath, setVisibleForPath] = useState<string | null>(null);
-  const showTimerRef = useRef<number | null>(null);
   const hideTimerRef = useRef<number | null>(null);
   const pathnameRef = useRef(pathname);
 
   useEffect(() => {
     pathnameRef.current = pathname;
-    if (showTimerRef.current !== null) {
-      window.clearTimeout(showTimerRef.current);
-      showTimerRef.current = null;
-    }
     if (hideTimerRef.current !== null) {
       window.clearTimeout(hideTimerRef.current);
       hideTimerRef.current = null;
@@ -27,11 +49,7 @@ export function GlobalProcessingIndicator() {
   }, [pathname]);
 
   useEffect(() => {
-    function clearTimers() {
-      if (showTimerRef.current !== null) {
-        window.clearTimeout(showTimerRef.current);
-        showTimerRef.current = null;
-      }
+    function clearHideTimer() {
       if (hideTimerRef.current !== null) {
         window.clearTimeout(hideTimerRef.current);
         hideTimerRef.current = null;
@@ -72,18 +90,12 @@ export function GlobalProcessingIndicator() {
           nextUrl.origin === window.location.origin &&
           nextUrl.pathname !== window.location.pathname
         ) {
-          const originPath = pathnameRef.current;
-          clearTimers();
-
-          // Delay showing the loader so instant/cached tab switches never flash.
-          showTimerRef.current = window.setTimeout(() => {
-            if (pathnameRef.current === originPath) {
-              setVisibleForPath(originPath);
-              hideTimerRef.current = window.setTimeout(() => {
-                setVisibleForPath(null);
-              }, AUTO_HIDE_MS);
-            }
-          }, SHOW_DELAY_MS);
+          clearHideTimer();
+          setVisibleForPath(pathnameRef.current);
+          hideTimerRef.current = window.setTimeout(() => {
+            setVisibleForPath(null);
+            hideTimerRef.current = null;
+          }, MAX_OVERLAY_DURATION_MS);
         }
       } catch {
         // Ignore malformed URLs
@@ -94,7 +106,7 @@ export function GlobalProcessingIndicator() {
 
     return () => {
       document.removeEventListener("click", handleLinkClick, true);
-      clearTimers();
+      clearHideTimer();
     };
   }, []);
 
@@ -105,25 +117,15 @@ export function GlobalProcessingIndicator() {
   }
 
   return (
-    <>
-      <div
-        role="progressbar"
-        aria-label="Loading page"
-        className="pointer-events-none fixed inset-x-0 top-0 z-[100] h-1 overflow-hidden bg-[#263d32]/12"
-      >
-        <div className="animate-process-slide h-full w-1/3 rounded-full bg-gradient-to-r from-[#263d32] via-[#D97706] to-[#10B981]" />
+    <div
+      role="status"
+      aria-live="polite"
+      aria-label="Loading page"
+      className="nav-blur-overlay pointer-events-none fixed inset-0 z-[100] grid place-items-center"
+    >
+      <div className="grid size-20 place-items-center rounded-2xl border border-[#263d32]/12 bg-white/80 shadow-[0_18px_40px_-18px_rgba(38,61,50,0.35)]">
+        <RoundDotSpinner />
       </div>
-
-      <div
-        role="status"
-        aria-live="polite"
-        className="pointer-events-none fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-[100] inline-flex items-center gap-2.5 rounded-full border border-[#263d32]/15 bg-white/92 px-4 py-2 text-[#263d32] shadow-[0_14px_34px_-12px_rgba(38,61,50,0.45)] backdrop-blur-md"
-      >
-        <BrandWaveBars className="h-3.5 text-[#D97706]" />
-        <span className="text-xs font-semibold tracking-tight">
-          Loading view...
-        </span>
-      </div>
-    </>
+    </div>
   );
 }

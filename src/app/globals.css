@@ -431,17 +431,26 @@
   display: none;
 }
 
-@keyframes process-slide {
-  0% {
-    transform: translateX(-100%);
-  }
+@keyframes dot-spinner-pulse {
+  0%,
   100% {
-    transform: translateX(400%);
+    opacity: 0.2;
+    transform: scale(0.75);
+  }
+  40% {
+    opacity: 1;
+    transform: scale(1.1);
   }
 }
 
-.animate-process-slide {
-  animation: process-slide 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+.animate-dot-spinner {
+  animation: dot-spinner-pulse 0.85s ease-in-out infinite;
+}
+
+.nav-blur-overlay {
+  background: rgb(250 249 246 / 45%);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
 }
 
 @keyframes report-bar-grow {
@@ -541,7 +550,7 @@
   .animate-scan-sweep,
   .animate-process-wave,
   .animate-process-dot,
-  .animate-process-slide,
+  .animate-dot-spinner,
   .animate-hud-radar {
     animation-duration: 0.01ms !important;
   }
