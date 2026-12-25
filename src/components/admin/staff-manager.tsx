@@ -1,10 +1,24 @@
 "use client";
 
-import { ChevronDown, Eye, Shield, User, X } from "lucide-react";
+import {
+  ChevronDown,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Mail,
+  Shield,
+  User,
+  X,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import Swal from "sweetalert2";
 import { z } from "zod";
+import {
+  invokeManageStaff,
+  updateStaffStatusOrRole,
+} from "@/lib/admin/staff-client";
+import type { AdminStaffProfile } from "@/lib/admin/staff-queries";
 import {
   appPermissions,
   appRoles,
@@ -15,12 +29,9 @@ import {
   type UserProfile,
 } from "@/lib/auth/roles";
 import { createClient } from "@/lib/supabase/browser";
+import { cn } from "@/lib/utils";
 
 const roleSchema = z.enum(appRoles);
-
-type AdminStaffProfile = UserProfile & {
-  created_at?: string;
-};
 
 const permissionGroups: {
   id: string;
@@ -76,8 +87,11 @@ const permissionGroups: {
 
 export function StaffManager({ profiles }: { profiles: AdminStaffProfile[] }) {
   const router = useRouter();
+  const [addMode, setAddMode] = useState<"invite" | "create">("invite");
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [role, setRole] = useState<AppRole>("staff");
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [inviting, setInviting] = useState(false);
@@ -97,61 +111,58 @@ export function StaffManager({ profiles }: { profiles: AdminStaffProfile[] }) {
     useState<AppPermission>("view_kitchen");
   const [applyingGlobal, setApplyingGlobal] = useState(false);
 
-  async function invokeFunction(body: Record<string, string>) {
-    const supabase = createClient();
-    const { error } = await supabase.functions.invoke("manage-staff", { body });
-    if (error) {
-      let detail =
-        "Check your connection and administrator permissions, then try again.";
-      const context = (error as { context?: Response }).context;
-      if (context && typeof context.json === "function") {
-        try {
-          const payload = (await context.clone().json()) as { error?: string };
-          if (payload?.error) {
-            detail = payload.error;
-          }
-        } catch {
-          if (error.message) {
-            detail = error.message;
-          }
-        }
-      } else if (error.message) {
-        detail = error.message;
-      }
+  async function addStaff(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setInviting(true);
 
+    const body: Record<string, string> =
+      addMode === "invite"
+        ? {
+            action: "invite",
+            fullName: fullName.trim(),
+            email: email.trim(),
+            role,
+          }
+        : {
+            action: "create",
+            fullName: fullName.trim(),
+            email: email.trim(),
+            role,
+            password,
+          };
+
+    const result = await invokeManageStaff(body);
+    setInviting(false);
+
+    if (!result.ok) {
       await Swal.fire({
         icon: "error",
-        title: "Unable to update staff access",
-        text: detail,
+        title:
+          addMode === "invite"
+            ? "Unable to invite staff"
+            : "Unable to create staff account",
+        text: result.error,
       });
-      return false;
+      return;
     }
+
+    const addedName = fullName.trim();
+    setFullName("");
+    setEmail("");
+    setPassword("");
+    setShowPassword(false);
 
     await Swal.fire({
       icon: "success",
-      title: "Staff access updated",
-      timer: 1300,
+      title: addMode === "invite" ? "Invitation sent" : "Staff account created",
+      text:
+        addMode === "invite"
+          ? `${addedName} has been invited and can set their password from the email link.`
+          : `${addedName} can now sign in with their email and temporary password.`,
+      timer: 1800,
       showConfirmButton: false,
     });
-    window.location.reload();
-    return true;
-  }
-
-  async function inviteStaff(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setInviting(true);
-    const result = await invokeFunction({
-      action: "invite",
-      fullName,
-      email,
-      role,
-    });
-    setInviting(false);
-
-    if (result) {
-      setFullName("");
-      setEmail("");
-    }
+    router.refresh();
   }
 
   async function updateRole(profile: UserProfile, nextRole: AppRole) {
@@ -171,34 +182,73 @@ export function StaffManager({ profiles }: { profiles: AdminStaffProfile[] }) {
     }
 
     setPendingId(profile.id);
-    await invokeFunction({
-      action: "set-role",
+    const result = await updateStaffStatusOrRole({
       userId: profile.id,
       role: nextRole,
     });
     setPendingId(null);
+
+    if (!result.ok) {
+      await Swal.fire({
+        icon: "error",
+        title: "Unable to update staff role",
+        text: result.error,
+      });
+      return;
+    }
+
+    await Swal.fire({
+      icon: "success",
+      title: "Staff role updated",
+      timer: 1300,
+      showConfirmButton: false,
+    });
+    router.refresh();
   }
 
-  async function toggleActive(profile: UserProfile) {
-    const nextActive = !profile.is_active;
+  async function deactivateStaff(profile: UserProfile) {
     const confirmation = await Swal.fire({
       icon: "warning",
-      title: nextActive ? "Activate staff account?" : "Deactivate staff account?",
-      text: `${profile.full_name} will ${nextActive ? "regain" : "lose"} application access.`,
+      title: "Deactivate staff account?",
+      text: `${profile.full_name} will lose application access and be moved to Archived staff.`,
       showCancelButton: true,
-      confirmButtonText: nextActive ? "Activate account" : "Deactivate account",
+      confirmButtonText: "Deactivate account",
+      confirmButtonColor: "#d97706",
     });
     if (!confirmation.isConfirmed) {
       return;
     }
 
     setPendingId(profile.id);
-    await invokeFunction({
-      action: "set-active",
+    const result = await updateStaffStatusOrRole({
       userId: profile.id,
-      isActive: String(nextActive),
+      isActive: false,
     });
     setPendingId(null);
+
+    if (!result.ok) {
+      await Swal.fire({
+        icon: "error",
+        title: "Unable to deactivate staff",
+        text: result.error,
+      });
+      return;
+    }
+
+    const nextStep = await Swal.fire({
+      icon: "success",
+      title: "Staff account archived",
+      text: `${profile.full_name} has been deactivated and moved to Archived staff.`,
+      showCancelButton: true,
+      confirmButtonText: "View archived",
+      cancelButtonText: "Stay here",
+    });
+
+    if (nextStep.isConfirmed) {
+      router.push("/admin/staff/archived");
+      return;
+    }
+    router.refresh();
   }
 
   function openRbacModal(profile: AdminStaffProfile) {
@@ -207,6 +257,7 @@ export function StaffManager({ profiles }: { profiles: AdminStaffProfile[] }) {
     setOpenGroups({
       reception: true,
       kitchen: true,
+      menu: false,
       admin: false,
     });
   }
@@ -314,56 +365,146 @@ export function StaffManager({ profiles }: { profiles: AdminStaffProfile[] }) {
   return (
     <div className="space-y-6">
       <form
-        className="grid gap-3 rounded-xl border border-border bg-white p-4 sm:grid-cols-2 lg:grid-cols-4"
-        onSubmit={inviteStaff}
+        className="space-y-4 rounded-xl border border-border bg-white p-4"
+        onSubmit={addStaff}
       >
-        <label className="space-y-1 text-sm font-medium">
-          <span>Full name</span>
-          <input
-            className="h-10 w-full rounded-lg border border-input px-3 outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            maxLength={100}
-            minLength={2}
-            onChange={(event) => setFullName(event.target.value)}
-            required
-            value={fullName}
-          />
-        </label>
-        <label className="space-y-1 text-sm font-medium">
-          <span>Email address</span>
-          <input
-            className="h-10 w-full rounded-lg border border-input px-3 outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            onChange={(event) => setEmail(event.target.value)}
-            required
-            type="email"
-            value={email}
-          />
-        </label>
-        <label className="space-y-1 text-sm font-medium">
-          <span>Role</span>
-          <select
-            className="h-10 w-full rounded-lg border border-input bg-white px-3"
-            onChange={(event) => {
-              const parsedRole = roleSchema.safeParse(event.target.value);
-              if (parsedRole.success) {
-                setRole(parsedRole.data);
-              }
-            }}
-            value={role}
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="text-sm font-semibold">Add new staff</h2>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {addMode === "invite"
+                ? "Send an email invitation so the employee can set their own password."
+                : "Create an active account immediately with a temporary password (recommended if email invites are rate-limited)."}
+            </p>
+          </div>
+          <div
+            className="inline-flex w-fit rounded-lg border border-border bg-secondary/50 p-1"
+            role="tablist"
+            aria-label="Staff creation method"
           >
-            {appRoles.map((option) => (
-              <option key={option} value={option}>
-                {option}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button
-          className="h-10 self-end rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-60"
-          disabled={inviting}
-          type="submit"
+            <button
+              type="button"
+              role="tab"
+              aria-selected={addMode === "invite"}
+              onClick={() => setAddMode("invite")}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
+                addMode === "invite"
+                  ? "bg-white text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <Mail aria-hidden="true" size={13} />
+              Invite by email
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={addMode === "create"}
+              onClick={() => setAddMode("create")}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
+                addMode === "create"
+                  ? "bg-white text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <KeyRound aria-hidden="true" size={13} />
+              Set password
+            </button>
+          </div>
+        </div>
+
+        <div
+          className={cn(
+            "grid gap-3 sm:grid-cols-2",
+            addMode === "create" ? "lg:grid-cols-5" : "lg:grid-cols-4",
+          )}
         >
-          {inviting ? "Sending invite..." : "Invite staff"}
-        </button>
+          <label className="space-y-1 text-sm font-medium">
+            <span>Full name</span>
+            <input
+              className="h-10 w-full rounded-lg border border-input px-3 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              maxLength={100}
+              minLength={2}
+              onChange={(event) => setFullName(event.target.value)}
+              placeholder="e.g. Maria Santos"
+              required
+              value={fullName}
+            />
+          </label>
+          <label className="space-y-1 text-sm font-medium">
+            <span>Email address</span>
+            <input
+              className="h-10 w-full rounded-lg border border-input px-3 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              onChange={(event) => setEmail(event.target.value)}
+              placeholder="maria@example.com"
+              required
+              type="email"
+              value={email}
+            />
+          </label>
+          <label className="space-y-1 text-sm font-medium">
+            <span>Role</span>
+            <select
+              className="h-10 w-full rounded-lg border border-input bg-white px-3 capitalize"
+              onChange={(event) => {
+                const parsedRole = roleSchema.safeParse(event.target.value);
+                if (parsedRole.success) {
+                  setRole(parsedRole.data);
+                }
+              }}
+              value={role}
+            >
+              {appRoles.map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+            </select>
+          </label>
+          {addMode === "create" ? (
+            <label className="space-y-1 text-sm font-medium">
+              <span>Temporary password</span>
+              <span className="relative block">
+                <input
+                  className="h-10 w-full rounded-lg border border-input pr-10 pl-3 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  minLength={8}
+                  onChange={(event) => setPassword(event.target.value)}
+                  placeholder="Min. 8 characters"
+                  required
+                  type={showPassword ? "text" : "password"}
+                  value={password}
+                />
+                <button
+                  type="button"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  onClick={() => setShowPassword((current) => !current)}
+                  className="absolute top-1/2 right-2 grid size-7 -translate-y-1/2 place-items-center rounded text-muted-foreground hover:bg-secondary"
+                >
+                  {showPassword ? (
+                    <EyeOff aria-hidden="true" size={14} />
+                  ) : (
+                    <Eye aria-hidden="true" size={14} />
+                  )}
+                </button>
+              </span>
+            </label>
+          ) : null}
+          <button
+            className="h-10 self-end rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-60"
+            disabled={inviting}
+            type="submit"
+          >
+            {inviting
+              ? addMode === "invite"
+                ? "Sending invite..."
+                : "Creating account..."
+              : addMode === "invite"
+                ? "Invite staff"
+                : "Add staff"}
+          </button>
+        </div>
       </form>
 
       <section className="rounded-xl border border-border bg-white p-4">
@@ -488,19 +629,19 @@ export function StaffManager({ profiles }: { profiles: AdminStaffProfile[] }) {
                 RBAC
               </button>
               <button
-                className="rounded-lg border border-border px-2.5 py-2 text-xs font-medium hover:bg-secondary disabled:opacity-60"
+                className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs font-medium text-amber-800 hover:bg-amber-100 disabled:opacity-60"
                 disabled={pendingId === profile.id}
-                onClick={() => toggleActive(profile)}
+                onClick={() => deactivateStaff(profile)}
                 type="button"
               >
-                {profile.is_active ? "Deactivate" : "Activate"}
+                Deactivate
               </button>
             </div>
           </div>
         ))}
         {profiles.length === 0 ? (
           <p className="px-4 py-8 text-center text-sm text-muted-foreground">
-            No staff profiles are available.
+            No active staff profiles are available. Add a new staff member above or restore an account from Archived.
           </p>
         ) : null}
       </div>

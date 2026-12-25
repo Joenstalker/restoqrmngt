@@ -6,6 +6,7 @@ import {
   ConciergeBell,
   LayoutDashboard,
   Menu,
+  ScrollText,
   Settings,
   UserCircle,
   Users,
@@ -73,9 +74,15 @@ const navItems: NavItem[] = [
   },
   {
     href: "/admin/reports",
-    label: "Reports & logs",
+    label: "Sales reports",
     permission: "view_reports",
     icon: BarChart3,
+  },
+  {
+    href: "/admin/logs",
+    label: "Activity logs",
+    permission: "view_reports",
+    icon: ScrollText,
   },
   {
     href: "/account",

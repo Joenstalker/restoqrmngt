@@ -1,4 +1,4 @@
-import type { ReportTransaction } from "@/app/admin/reports/page";
+import type { ReportTransaction } from "@/lib/reports/queries";
 
 const headers = [
   "Date",
