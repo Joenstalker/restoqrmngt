@@ -4,17 +4,40 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { BrandWaveBars } from "@/components/system/brand-loader";
 
+const SHOW_DELAY_MS = 350;
+const AUTO_HIDE_MS = 8000;
+
 export function GlobalProcessingIndicator() {
   const pathname = usePathname();
-  const [navFromPath, setNavFromPath] = useState<string | null>(null);
-  const navTimeoutRef = useRef<number | null>(null);
+  const [visibleForPath, setVisibleForPath] = useState<string | null>(null);
+  const showTimerRef = useRef<number | null>(null);
+  const hideTimerRef = useRef<number | null>(null);
   const pathnameRef = useRef(pathname);
 
   useEffect(() => {
     pathnameRef.current = pathname;
+    if (showTimerRef.current !== null) {
+      window.clearTimeout(showTimerRef.current);
+      showTimerRef.current = null;
+    }
+    if (hideTimerRef.current !== null) {
+      window.clearTimeout(hideTimerRef.current);
+      hideTimerRef.current = null;
+    }
   }, [pathname]);
 
   useEffect(() => {
+    function clearTimers() {
+      if (showTimerRef.current !== null) {
+        window.clearTimeout(showTimerRef.current);
+        showTimerRef.current = null;
+      }
+      if (hideTimerRef.current !== null) {
+        window.clearTimeout(hideTimerRef.current);
+        hideTimerRef.current = null;
+      }
+    }
+
     function handleLinkClick(event: MouseEvent) {
       if (
         event.defaultPrevented ||
@@ -50,13 +73,17 @@ export function GlobalProcessingIndicator() {
           nextUrl.pathname !== window.location.pathname
         ) {
           const originPath = pathnameRef.current;
-          setNavFromPath(originPath);
-          if (navTimeoutRef.current !== null) {
-            window.clearTimeout(navTimeoutRef.current);
-          }
-          navTimeoutRef.current = window.setTimeout(() => {
-            setNavFromPath(null);
-          }, 8000);
+          clearTimers();
+
+          // Delay showing the loader so instant/cached tab switches never flash.
+          showTimerRef.current = window.setTimeout(() => {
+            if (pathnameRef.current === originPath) {
+              setVisibleForPath(originPath);
+              hideTimerRef.current = window.setTimeout(() => {
+                setVisibleForPath(null);
+              }, AUTO_HIDE_MS);
+            }
+          }, SHOW_DELAY_MS);
         }
       } catch {
         // Ignore malformed URLs
@@ -67,13 +94,11 @@ export function GlobalProcessingIndicator() {
 
     return () => {
       document.removeEventListener("click", handleLinkClick, true);
-      if (navTimeoutRef.current !== null) {
-        window.clearTimeout(navTimeoutRef.current);
-      }
+      clearTimers();
     };
   }, []);
 
-  const navigating = navFromPath !== null && navFromPath === pathname;
+  const navigating = visibleForPath !== null && visibleForPath === pathname;
 
   if (!navigating) {
     return null;

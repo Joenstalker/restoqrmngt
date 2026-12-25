@@ -23,8 +23,10 @@ import { roleLabels } from "@/lib/auth/roles";
 
 export function ArchivedStaffManager({
   profiles,
+  onNavigateActive,
 }: {
   profiles: AdminStaffProfile[];
+  onNavigateActive?: () => void;
 }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
@@ -312,12 +314,22 @@ export function ArchivedStaffManager({
             <p className="mt-1 text-xs text-muted-foreground">
               When you deactivate a staff member, their account will appear here.
             </p>
-            <Link
-              href="/admin/staff"
-              className="mt-4 inline-flex items-center rounded-lg border border-border px-3.5 py-2 text-xs font-medium hover:bg-secondary"
-            >
-              Back to active staff
-            </Link>
+            {onNavigateActive ? (
+              <button
+                type="button"
+                onClick={onNavigateActive}
+                className="mt-4 inline-flex items-center rounded-lg border border-border px-3.5 py-2 text-xs font-medium hover:bg-secondary"
+              >
+                Back to active staff
+              </button>
+            ) : (
+              <Link
+                href="/admin/staff"
+                className="mt-4 inline-flex items-center rounded-lg border border-border px-3.5 py-2 text-xs font-medium hover:bg-secondary"
+              >
+                Back to active staff
+              </Link>
+            )}
           </div>
         ) : filteredProfiles.length === 0 ? (
           <p className="px-4 py-8 text-center text-sm text-muted-foreground">

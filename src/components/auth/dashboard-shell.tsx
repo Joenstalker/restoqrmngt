@@ -240,10 +240,7 @@ export function DashboardShell({
         ) : null}
 
         <main className="flex min-w-0 flex-1 flex-col">
-          <div
-            key={pathname}
-            className="dashboard-enter mx-auto w-full max-w-7xl flex-1 p-5 sm:p-8"
-          >
+          <div className="mx-auto w-full max-w-7xl flex-1 p-5 sm:p-8">
             {children}
           </div>
           <SiteFooter className="bg-white/60" />

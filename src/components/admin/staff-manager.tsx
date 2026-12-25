@@ -86,7 +86,13 @@ const permissionGroups: {
   },
 ];
 
-export function StaffManager({ profiles }: { profiles: AdminStaffProfile[] }) {
+export function StaffManager({
+  profiles,
+  onNavigateArchived,
+}: {
+  profiles: AdminStaffProfile[];
+  onNavigateArchived?: () => void;
+}) {
   const router = useRouter();
   const [addMode, setAddMode] = useState<"invite" | "create">("invite");
   const [fullName, setFullName] = useState("");
@@ -246,7 +252,12 @@ export function StaffManager({ profiles }: { profiles: AdminStaffProfile[] }) {
     });
 
     if (nextStep.isConfirmed) {
-      router.push("/admin/staff/archived");
+      router.refresh();
+      if (onNavigateArchived) {
+        onNavigateArchived();
+      } else {
+        router.push("/admin/staff/archived");
+      }
       return;
     }
     router.refresh();
