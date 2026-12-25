@@ -228,6 +228,10 @@
   font-weight: 600 !important;
 }
 
+.swal2-timer-progress-bar {
+  background: linear-gradient(90deg, #263d32, #d97706, #10b981) !important;
+}
+
 @keyframes dashboard-command-exit {
   to {
     opacity: 0;
@@ -436,6 +440,10 @@
   }
 }
 
+.animate-process-slide {
+  animation: process-slide 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
 @keyframes report-bar-grow {
   0% {
     transform: scaleY(0);
@@ -533,6 +541,7 @@
   .animate-scan-sweep,
   .animate-process-wave,
   .animate-process-dot,
+  .animate-process-slide,
   .animate-hud-radar {
     animation-duration: 0.01ms !important;
   }

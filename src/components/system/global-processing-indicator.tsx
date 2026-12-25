@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { BrandWaveBars } from "@/components/system/brand-loader";
 
 export function GlobalProcessingIndicator() {
   const pathname = usePathname();
@@ -79,12 +80,25 @@ export function GlobalProcessingIndicator() {
   }
 
   return (
-    <div
-      role="progressbar"
-      aria-label="Loading page"
-      className="pointer-events-none fixed inset-x-0 top-0 z-[100] h-1 overflow-hidden bg-[#D97706]/15"
-    >
-      <div className="h-full w-1/3 animate-pulse rounded-full bg-gradient-to-r from-[#D97706] via-[#F59E0B] to-[#D97706] [animation:process-slide_1.1s_ease-in-out_infinite]" />
-    </div>
+    <>
+      <div
+        role="progressbar"
+        aria-label="Loading page"
+        className="pointer-events-none fixed inset-x-0 top-0 z-[100] h-1 overflow-hidden bg-[#263d32]/12"
+      >
+        <div className="animate-process-slide h-full w-1/3 rounded-full bg-gradient-to-r from-[#263d32] via-[#D97706] to-[#10B981]" />
+      </div>
+
+      <div
+        role="status"
+        aria-live="polite"
+        className="pointer-events-none fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-[100] inline-flex items-center gap-2.5 rounded-full border border-[#263d32]/15 bg-white/92 px-4 py-2 text-[#263d32] shadow-[0_14px_34px_-12px_rgba(38,61,50,0.45)] backdrop-blur-md"
+      >
+        <BrandWaveBars className="h-3.5 text-[#D97706]" />
+        <span className="text-xs font-semibold tracking-tight">
+          Loading view...
+        </span>
+      </div>
+    </>
   );
 }

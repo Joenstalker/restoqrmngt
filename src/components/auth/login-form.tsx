@@ -7,6 +7,12 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import Swal from "sweetalert2";
 import { z } from "zod";
+import { BrandWaveBars } from "@/components/system/brand-loader";
+import {
+  getLoginErrorAlert,
+  getLoginWelcomeAlert,
+} from "@/lib/auth/auth-messages";
+import type { AppRole } from "@/lib/auth/roles";
 import { createClient } from "@/lib/supabase/browser";
 
 const loginSchema = z.object({
@@ -28,17 +34,43 @@ export function LoginForm() {
   async function onSubmit(values: LoginValues) {
     setSubmitting(true);
     const supabase = createClient();
-    const { error } = await supabase.auth.signInWithPassword(values);
-    setSubmitting(false);
+    const { data, error } = await supabase.auth.signInWithPassword(values);
 
-    if (error) {
+    if (error || !data.user) {
+      setSubmitting(false);
+      const alertContent = getLoginErrorAlert(error?.message);
       await Swal.fire({
         icon: "error",
-        title: "Unable to sign in",
-        text: "Check your email and password, then try again.",
+        title: alertContent.title,
+        text: alertContent.text,
+        confirmButtonText: "Try again",
       });
       return;
     }
+
+    let fullName: string | null = null;
+    let role: AppRole | null = null;
+    const { data: profile } = await supabase
+      .from("user_profiles")
+      .select("full_name, role")
+      .eq("id", data.user.id)
+      .maybeSingle();
+
+    if (profile) {
+      fullName = profile.full_name;
+      role = profile.role as AppRole;
+    }
+
+    const welcome = getLoginWelcomeAlert(fullName, role);
+    await Swal.fire({
+      icon: "success",
+      title: welcome.title,
+      text: welcome.text,
+      timer: 1850,
+      timerProgressBar: true,
+      showConfirmButton: false,
+      allowOutsideClick: false,
+    });
 
     router.replace("/auth/continue");
     router.refresh();
@@ -79,11 +111,18 @@ export function LoginForm() {
       </div>
 
       <button
-        className="h-11 w-full rounded-lg bg-primary px-4 font-medium text-primary-foreground disabled:cursor-not-allowed disabled:opacity-60"
+        className="inline-flex h-11 w-full items-center justify-center gap-2.5 rounded-lg bg-primary px-4 font-medium text-primary-foreground transition-transform active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-80"
         disabled={submitting}
         type="submit"
       >
-        {submitting ? "Signing in..." : "Sign in"}
+        {submitting ? (
+          <>
+            <BrandWaveBars className="h-3.5 text-amber-300" />
+            <span>Opening the doors...</span>
+          </>
+        ) : (
+          "Sign in"
+        )}
       </button>
     </form>
   );
