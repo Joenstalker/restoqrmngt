@@ -2,6 +2,18 @@ export const appRoles = ["admin", "staff", "kitchen"] as const;
 
 export type AppRole = (typeof appRoles)[number];
 
+export const roleLabels: Record<AppRole, string> = {
+  admin: "Admin",
+  staff: "Reception",
+  kitchen: "Kitchen",
+};
+
+export const roleFullLabels: Record<AppRole, string> = {
+  admin: "Administrator",
+  staff: "Reception",
+  kitchen: "Kitchen staff",
+};
+
 export const appPermissions = [
   "view_overview",
   "manage_staff",

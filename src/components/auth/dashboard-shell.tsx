@@ -21,6 +21,7 @@ import {
   hasAnyPermission,
   hasPermission,
   menuAccessPermissions,
+  roleFullLabels,
   type AppPermission,
   type UserProfile,
 } from "@/lib/auth/roles";
@@ -91,12 +92,6 @@ const navItems: NavItem[] = [
   },
 ];
 
-const roleLabels: Record<UserProfile["role"], string> = {
-  admin: "Administrator",
-  staff: "Restaurant staff",
-  kitchen: "Kitchen staff",
-};
-
 export function DashboardShell({
   profile,
   children,
@@ -125,8 +120,8 @@ export function DashboardShell({
     .join("");
 
   return (
-    <div className="hud-blueprint-surface flex min-h-screen flex-col">
-      <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between border-b border-[#263d32]/12 bg-white/85 px-4 backdrop-blur-md sm:px-6">
+    <div className="hud-blueprint-surface flex min-h-dvh flex-col">
+      <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between border-b border-[#263d32]/12 bg-white/85 px-[max(1rem,env(safe-area-inset-left))] backdrop-blur-md sm:px-6">
         <div className="flex items-center gap-3">
           <button
             type="button"
@@ -153,7 +148,7 @@ export function DashboardShell({
           </Link>
 
           <span className="hidden rounded-full bg-secondary px-2.5 py-0.5 text-xs font-medium text-muted-foreground sm:inline-block">
-            {roleLabels[profile.role]}
+            {roleFullLabels[profile.role]}
           </span>
         </div>
 
@@ -181,7 +176,7 @@ export function DashboardShell({
       <div className="flex flex-1">
         <aside
           className={cn(
-            "fixed top-16 bottom-0 left-0 z-20 flex w-64 shrink-0 flex-col justify-between overflow-hidden border-r border-[#263d32]/12 bg-white/80 p-4 backdrop-blur-md transition-transform md:sticky md:top-16 md:h-[calc(100vh-4rem)] md:translate-x-0",
+            "fixed top-16 bottom-0 left-0 z-20 flex w-64 shrink-0 flex-col justify-between overflow-y-auto border-r border-[#263d32]/12 bg-white/80 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-md transition-transform md:sticky md:top-16 md:h-[calc(100dvh-4rem)] md:translate-x-0",
             mobileNavOpen ? "translate-x-0 shadow-xl" : "-translate-x-full",
           )}
         >

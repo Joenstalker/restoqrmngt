@@ -10,7 +10,7 @@ async function LoginShell() {
   const settings = await getRestaurantSettings();
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#FAF9F6]">
+    <div className="flex min-h-dvh flex-col bg-[#FAF9F6]">
       <main className="grid flex-1 place-items-center px-4 py-10">
         <section className="w-full max-w-md rounded-3xl border border-[#EAE6DF] bg-white p-7 shadow-[0_8px_30px_-24px_rgba(28,25,23,0.22)] sm:p-9">
           <Link

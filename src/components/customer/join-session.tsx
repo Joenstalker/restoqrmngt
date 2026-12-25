@@ -96,7 +96,7 @@ export function JoinSession() {
   }, [router]);
 
   return (
-    <main className="grid min-h-screen place-items-center bg-secondary/60 px-4 py-10">
+    <main className="grid min-h-dvh place-items-center bg-secondary/60 px-4 py-10">
       <section className="w-full max-w-md rounded-2xl border border-border bg-white p-8 text-center shadow-sm">
         <p className="text-sm font-semibold uppercase tracking-[0.16em] text-primary">
           Staff-authorized access

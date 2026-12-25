@@ -280,7 +280,22 @@ export function TableOperations({
 
   async function copyTableLink(url: string) {
     try {
-      await navigator.clipboard.writeText(url);
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+      } else {
+        const textarea = document.createElement("textarea");
+        textarea.value = url;
+        textarea.setAttribute("readonly", "");
+        textarea.style.position = "fixed";
+        textarea.style.opacity = "0";
+        document.body.appendChild(textarea);
+        textarea.select();
+        const copied = document.execCommand("copy");
+        document.body.removeChild(textarea);
+        if (!copied) {
+          throw new Error("Copy command failed");
+        }
+      }
       setCopiedLink(true);
       setTimeout(() => setCopiedLink(false), 1800);
     } catch {

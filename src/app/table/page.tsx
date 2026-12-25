@@ -16,7 +16,7 @@ export default async function CustomerTablePage() {
     : [];
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex min-h-dvh flex-col">
       <main className="mx-auto w-full max-w-3xl flex-1 px-5 py-12 sm:px-8">
       <Link className="text-sm font-medium text-primary hover:underline" href="/menu">
         Restaurant digital menu

@@ -8,7 +8,7 @@ import { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import Swal from "sweetalert2";
 import { z } from "zod";
-import type { UserProfile } from "@/lib/auth/roles";
+import { roleFullLabels, type UserProfile } from "@/lib/auth/roles";
 import { createClient } from "@/lib/supabase/browser";
 
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
@@ -38,12 +38,6 @@ const profileFormSchema = z.object({
 });
 
 type ProfileFormValues = z.infer<typeof profileFormSchema>;
-
-const roleLabels: Record<UserProfile["role"], string> = {
-  admin: "Administrator",
-  staff: "Restaurant staff",
-  kitchen: "Kitchen staff",
-};
 
 export function AccountProfileForm({ profile }: { profile: UserProfile }) {
   const router = useRouter();
@@ -264,7 +258,7 @@ export function AccountProfileForm({ profile }: { profile: UserProfile }) {
         <dl className="mt-7 space-y-3 border-t border-border pt-5 text-sm">
           <div className="flex items-center justify-between gap-3">
             <dt className="text-muted-foreground">Role</dt>
-            <dd className="font-medium">{roleLabels[profile.role]}</dd>
+            <dd className="font-medium">{roleFullLabels[profile.role]}</dd>
           </div>
           <div className="flex items-center justify-between gap-3">
             <dt className="text-muted-foreground">Status</dt>

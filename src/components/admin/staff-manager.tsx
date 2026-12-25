@@ -24,6 +24,7 @@ import {
   appRoles,
   defaultRolePermissions,
   permissionDetails,
+  roleLabels,
   type AppPermission,
   type AppRole,
   type UserProfile,
@@ -173,7 +174,7 @@ export function StaffManager({ profiles }: { profiles: AdminStaffProfile[] }) {
     const confirmation = await Swal.fire({
       icon: "warning",
       title: "Change staff role?",
-      text: `${profile.full_name} will receive ${nextRole} permissions.`,
+      text: `${profile.full_name} will receive ${roleLabels[nextRole]} permissions.`,
       showCancelButton: true,
       confirmButtonText: "Change role",
     });
@@ -447,7 +448,7 @@ export function StaffManager({ profiles }: { profiles: AdminStaffProfile[] }) {
           <label className="space-y-1 text-sm font-medium">
             <span>Role</span>
             <select
-              className="h-10 w-full rounded-lg border border-input bg-white px-3 capitalize"
+              className="h-10 w-full rounded-lg border border-input bg-white px-3"
               onChange={(event) => {
                 const parsedRole = roleSchema.safeParse(event.target.value);
                 if (parsedRole.success) {
@@ -458,7 +459,7 @@ export function StaffManager({ profiles }: { profiles: AdminStaffProfile[] }) {
             >
               {appRoles.map((option) => (
                 <option key={option} value={option}>
-                  {option}
+                  {roleLabels[option]}
                 </option>
               ))}
             </select>
@@ -591,7 +592,7 @@ export function StaffManager({ profiles }: { profiles: AdminStaffProfile[] }) {
               Role for {profile.full_name}
             </label>
             <select
-              className="h-9 w-full rounded-lg border border-input bg-white px-2 text-sm capitalize"
+              className="h-9 w-full rounded-lg border border-input bg-white px-2 text-sm"
               disabled={pendingId === profile.id}
               id={`role-${profile.id}`}
               onChange={(event) => {
@@ -604,7 +605,7 @@ export function StaffManager({ profiles }: { profiles: AdminStaffProfile[] }) {
             >
               {appRoles.map((option) => (
                 <option key={option} value={option}>
-                  {option}
+                  {roleLabels[option]}
                 </option>
               ))}
             </select>
@@ -685,7 +686,7 @@ export function StaffManager({ profiles }: { profiles: AdminStaffProfile[] }) {
             <dl className="mt-6 space-y-3 border-t border-border pt-4 text-sm">
               <div className="flex justify-between gap-4">
                 <dt className="text-muted-foreground">Role</dt>
-                <dd className="font-medium capitalize">{selectedProfile.role}</dd>
+                <dd className="font-medium">{roleLabels[selectedProfile.role]}</dd>
               </div>
               <div className="flex justify-between gap-4">
                 <dt className="text-muted-foreground">Status</dt>

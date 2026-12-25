@@ -363,7 +363,7 @@ export default function CustomerMenuPreview({
   }
 
   return (
-    <main className="font-bento flex min-h-screen flex-col overflow-x-clip bg-[#FAF9F6] text-[#1C1917]">
+    <main className="font-bento flex min-h-dvh flex-col overflow-x-clip bg-[#FAF9F6] text-[#1C1917]">
       {settings.announcement_text ? (
         <div className="border-b border-[#D97706]/20 bg-[#FEF3C7]/70 px-4 py-2 text-center text-xs font-medium text-[#92400E]">
           {settings.announcement_text}
@@ -1006,7 +1006,7 @@ export default function CustomerMenuPreview({
               }
             }}
           >
-            <section className="flex max-h-[88vh] w-full flex-col overflow-hidden rounded-t-3xl border border-[#EAE6DF] bg-white shadow-2xl sm:max-h-screen sm:max-w-md sm:rounded-none sm:rounded-l-3xl">
+            <section className="flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-[#EAE6DF] bg-white shadow-2xl sm:max-h-dvh sm:max-w-md sm:rounded-none sm:rounded-l-3xl">
               <div className="flex items-center justify-between gap-4 border-b border-[#EAE6DF] px-5 py-4 sm:px-6">
                 <div>
                   <p className="text-[11px] font-semibold tracking-widest text-[#D97706] uppercase">
@@ -1090,7 +1090,7 @@ export default function CustomerMenuPreview({
               </div>
 
               {cartItems.length > 0 ? (
-                <div className="space-y-4 border-t border-[#EAE6DF] bg-[#FAF9F6]/70 px-5 py-4 sm:px-6">
+                <div className="space-y-4 border-t border-[#EAE6DF] bg-[#FAF9F6]/70 px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6">
                   <div className="flex items-center justify-between text-base font-bold text-[#1C1917]">
                     <span>Subtotal</span>
                     <span>{pesoFormatter.format(cartTotal)}</span>
@@ -1141,7 +1141,7 @@ export default function CustomerMenuPreview({
       </section>
 
       {cartCount > 0 && (
-        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-[#263d32]/10 bg-[#faf9f5]/95 px-5 py-3 backdrop-blur sm:px-8">
+        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-[#263d32]/10 bg-[#faf9f5]/95 px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur sm:px-8">
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
             <div>
               <p className="text-xs text-muted-foreground">

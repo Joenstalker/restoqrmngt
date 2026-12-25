@@ -19,6 +19,7 @@ import {
   updateStaffStatusOrRole,
 } from "@/lib/admin/staff-client";
 import type { AdminStaffProfile } from "@/lib/admin/staff-queries";
+import { roleLabels } from "@/lib/auth/roles";
 
 export function ArchivedStaffManager({
   profiles,
@@ -40,7 +41,8 @@ export function ArchivedStaffManager({
       (profile) =>
         profile.full_name.toLowerCase().includes(trimmed) ||
         profile.email.toLowerCase().includes(trimmed) ||
-        profile.role.toLowerCase().includes(trimmed),
+        profile.role.toLowerCase().includes(trimmed) ||
+        roleLabels[profile.role].toLowerCase().includes(trimmed),
     );
   }, [profiles, query]);
 
@@ -48,7 +50,7 @@ export function ArchivedStaffManager({
     const confirmation = await Swal.fire({
       icon: "question",
       title: "Restore staff account?",
-      text: `${profile.full_name} will regain ${profile.role} access and return to Active staff.`,
+      text: `${profile.full_name} will regain ${roleLabels[profile.role]} access and return to Active staff.`,
       showCancelButton: true,
       confirmButtonText: "Restore account",
     });
@@ -258,8 +260,8 @@ export function ArchivedStaffManager({
               </span>
             </button>
 
-            <span className="inline-flex w-fit items-center rounded-full bg-secondary px-2.5 py-0.5 text-xs font-medium capitalize text-foreground">
-              {profile.role}
+            <span className="inline-flex w-fit items-center rounded-full bg-secondary px-2.5 py-0.5 text-xs font-medium text-foreground">
+              {roleLabels[profile.role]}
             </span>
 
             <span className="text-xs text-muted-foreground">
@@ -371,8 +373,8 @@ export function ArchivedStaffManager({
             <dl className="mt-6 space-y-3 border-t border-border pt-4 text-sm">
               <div className="flex justify-between gap-4">
                 <dt className="text-muted-foreground">Previous role</dt>
-                <dd className="font-medium capitalize">
-                  {selectedProfile.role}
+                <dd className="font-medium">
+                  {roleLabels[selectedProfile.role]}
                 </dd>
               </div>
               <div className="flex justify-between gap-4">

@@ -81,8 +81,10 @@ export function QrScannerModal({
         }
 
         if (videoRef.current) {
+          videoRef.current.setAttribute("playsinline", "true");
+          videoRef.current.setAttribute("webkit-playsinline", "true");
           videoRef.current.srcObject = stream;
-          await videoRef.current.play();
+          await videoRef.current.play().catch(() => undefined);
         }
 
         setCameraSupported(true);
@@ -175,7 +177,7 @@ export function QrScannerModal({
         }
       }}
     >
-      <div className="w-full max-w-md overflow-hidden rounded-t-3xl border border-[#EAE6DF] bg-white shadow-2xl sm:rounded-3xl">
+      <div className="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-[#EAE6DF] bg-white shadow-2xl sm:rounded-3xl">
         <div className="flex items-center justify-between border-b border-[#EAE6DF] px-5 py-4">
           <div className="flex items-center gap-2">
             <QrCode aria-hidden="true" size={18} className="text-[#D97706]" />
@@ -193,11 +195,12 @@ export function QrScannerModal({
           </button>
         </div>
 
-        <div className="space-y-4 p-5">
+        <div className="space-y-4 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
           {cameraSupported ? (
             <div className="relative aspect-square w-full overflow-hidden rounded-2xl bg-[#1C1917]">
               <video
                 ref={videoRef}
+                autoPlay
                 playsInline
                 muted
                 className="size-full object-cover"
