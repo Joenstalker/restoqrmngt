@@ -12,7 +12,17 @@ import { createClient } from "@/lib/supabase/server";
 
 export async function getActiveGuestSession(): Promise<ActiveGuestSession | null> {
   await connection();
-  const subject = await getAuthenticatedSubject();
+  let subject: string | null = null;
+  try {
+    subject = await getAuthenticatedSubject();
+  } catch (error) {
+    console.warn(
+      "[getActiveGuestSession] auth lookup failed; continuing without active session:",
+      error instanceof Error ? error.message : error,
+    );
+    return null;
+  }
+
   if (!subject) {
     return null;
   }

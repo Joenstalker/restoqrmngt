@@ -32,11 +32,28 @@ const unauthenticatedClaimErrors = new Set([
   "AuthInvalidJwtError",
 ]);
 
+const unauthenticatedClaimErrorCodes = new Set([
+  "refresh_token_not_found",
+  "refresh_token_already_used",
+  "session_not_found",
+  "session_expired",
+  "bad_jwt",
+]);
+
 export async function getAuthenticatedSubject(): Promise<string | null> {
   const supabase = await createClient();
   const { data: claimData, error: claimsError } = await supabase.auth.getClaims();
 
-  if (claimsError && !unauthenticatedClaimErrors.has(claimsError.name)) {
+  if (claimsError) {
+    const isUnauthenticated =
+      unauthenticatedClaimErrors.has(claimsError.name) ||
+      (typeof claimsError.code === "string" &&
+        unauthenticatedClaimErrorCodes.has(claimsError.code));
+
+    if (isUnauthenticated) {
+      return null;
+    }
+
     throw new Error("Unable to validate the authentication session.");
   }
 
